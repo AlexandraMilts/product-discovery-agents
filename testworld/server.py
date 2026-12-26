@@ -161,6 +161,11 @@ def routes(server: "TestWorld") -> dict:
             "<div style='height:3000px'></div><p>BELOW-the-fold note in the demo</p>")),
         "/forum/thread-1": lambda q: (200, {}, page("Forum thread", "<p>I keep losing my saved plan when I switch tabs.</p>"
             f"<a id='vendor' href='{server.origin}/pricing'>the vendor's pricing</a>")),
+        # a forum that is not on any built-in list: its pages say nothing about what they are
+        "/boards/thread-1": lambda q: (200, {}, page("Thread one", "<p>Thread one: the plan view loses my edits.</p>" +
+            "".join(f"<p>Reply {i}: same here, it happens every time.</p>" for i in range(1, 60)) +
+            "<a id='second' href='/boards/thread-2'>Next thread</a>")),
+        "/boards/thread-2": lambda q: (200, {}, page("Thread two", "<p>Thread two: export is very slow.</p>")),
         "/robots.txt": lambda q: (200, {"Content-Type": "text/plain"}, b"User-agent: *\nDisallow: /private\nDisallow: /signup\n"),
         "/private": lambda q: (200, {}, page("Private", "<p>Robots say do not read this.</p>")),
     }

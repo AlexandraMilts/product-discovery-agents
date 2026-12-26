@@ -251,3 +251,31 @@ def test_the_number_of_searches_is_written_to_tool_stats(env, monkeypatch):
     assert result.output["candidates"] == ["one"] and result.output["stats"]["searches"] == 2
     last = env.project.read_jsonl("tool_stats.jsonl")[-1]
     assert last["role"] == "customer_researcher" and last["searches"] == 2
+
+
+# ---- the accepted kind of source is remembered after a scroll, a read-on or a click -----------------------------------
+def test_an_unlisted_forum_stays_accepted_through_scroll_read_on_and_a_click_to_a_second_thread(env, customer):
+    start = env.world.other_origin + "/boards/thread-1"
+    first = env.loop.run(customer.open_page("Cust9", start, "forum"))
+    assert first.ok and first.source_type == "forum"
+    scrolled = env.loop.run(customer.scroll("Cust9", 600))
+    assert scrolled.ok and scrolled.source_type == "forum"
+    customer.chars = 50
+    try:
+        more = env.loop.run(customer.view_page("Cust9", 50))
+    finally:
+        customer.chars = 12000
+    assert more.ok and more.source_type == "forum"
+    second = env.loop.run(customer.click("Cust9", "#second"))
+    assert second.ok and second.source_type == "forum" and "Thread two" in second.text   # another page on the same site
+    assert "boards/thread-2" in second.url
+
+
+def test_a_label_the_agent_gave_is_not_trusted_on_the_studied_companys_own_site(env, customer):
+    page = env.loop.run(customer.open_page("Cust10", env.world.origin + "/boards/thread-1", "forum"))
+    assert not page.ok and "own website" in page.blocked            # the company's site stays refused whatever it is called
+
+
+def test_without_a_label_an_unlisted_page_is_still_refused_for_the_customer_researcher(env, customer):
+    page = env.loop.run(customer.open_page("Cust11", env.world.other_origin + "/boards/thread-1"))
+    assert not page.ok and "review site, forum or app store" in page.blocked

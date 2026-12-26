@@ -247,6 +247,8 @@ class BrowserSession:
         self.last_hit: dict[str, float] = {}
         self.clicked_inside: dict[str, dict] = {}   # per company: address -> number of clicks that changed the page in place
         self.last_copy: dict[str, tuple] = {}   # per company window: (address, text, saved copy id, picture path) of the latest capture
+        self.declared: dict[str, dict] = {}        # per company window: address -> the kind of source the agent named and code accepted
+        self.declared_site: dict[str, dict] = {}   # the same for whole sites, but only for reviews, forums and app stores
         self.touched: dict[str, set] = {}   # addresses the agent has clicked, scrolled or selected on, per company window
         self.robots = guard.Robots(self._fetch_robots)
         self.third_party_only = third_party_only
@@ -463,6 +465,9 @@ class BrowserSession:
                                                                 "address": final, "reason": reason})
             return PageResult(False, final, status=status, blocked=reason)
         tour_frame = any(guard.is_tour_host(f.url) for f in page.frames[1:])
+        remembered = hint is None   # a scroll, a read-on or a click has no label: use what was accepted for this address or site
+        if remembered:
+            hint = self.declared.get(key, {}).get(final) or self.declared_site.get(key, {}).get(self._site_of(urlparse(final).hostname or ""))
         kind = self._type_for(key, final, hint, tour_frame)
         if self.third_party_only:
             problem = self._own_site_problem(final) or (
@@ -474,6 +479,10 @@ class BrowserSession:
                 self.project.append_jsonl("blocked_sources.jsonl", {"at": self.project.stamp(), "company": company,
                                                                     "address": final, "reason": problem})
                 return PageResult(False, final, status=status, blocked=problem)
+        if hint and kind == hint:   # accepted: keep it for this address, and for the rest of the site if it is a third-party kind
+            self.declared.setdefault(key, {})[final] = hint
+            if hint in self.THIRD_PARTY:
+                self.declared_site.setdefault(key, {})[self._site_of(urlparse(final).hostname or "")] = hint
         image, settled = await self._settled_picture(page)
         if not settled:
             note = (note + " " if note else "") + (f"[The screen was still changing after {self.SETTLE_SECONDS:g} seconds, "
