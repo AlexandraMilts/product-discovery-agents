@@ -140,6 +140,27 @@ def routes(server: "TestWorld") -> dict:
                                       "Content-Disposition": "attachment; filename=report.bin"}, b"binary"),
         "/redirect-out": lambda q: (302, {"Location": server.other_origin + "/"}, b""),
         "/slow": lambda q: (time.sleep(float(q.get("s", ["1"])[0])) or (200, {}, page("Slow", "<p>Finally.</p>"))),
+        # a screen that settles after a moment, one that never does, and pages with text a person cannot see
+        "/settling": lambda q: (200, {}, page("Settling", "<p id='s'>Loading step 0</p><script>let n = 0; const t = setInterval(() => {"
+            "n++; document.body.style.background = 'hsl(' + (n * 30) + ',60%,85%)'; if (n < 8) { document.getElementById('s').innerText = 'Loading step ' + n; }"
+            "else { clearInterval(t); document.getElementById('s').innerText = 'Ready: the plan is loaded'; } }, 250);</script>")),
+        "/never-still": lambda q: (200, {}, page("Never still", "<p id='n'>tick</p><script>let i = 0; setInterval(() => {"
+            "document.getElementById('n').innerText = 'tick ' + (++i); document.body.style.background = 'hsl(' + (i * 25 % 360) + ',60%,80%)'; }, 60);</script>")),
+        "/mixed-text": lambda q: (200, {}, page("Mixed text", "<h1>Visible heading</h1><p>Plainly visible words.</p>"
+            "<p style='display:none'>GONE-display-none</p><p style='visibility:hidden'>GONE-visibility-hidden</p>"
+            "<p style='opacity:0'>GONE-opacity-zero</p><p style='color:transparent'>GONE-transparent-colour</p>"
+            "<p style='position:absolute;left:-9999px'>GONE-off-the-page-left</p><p style='position:absolute;top:-500px'>GONE-above-the-page</p>"
+            "<p style='font-size:0'>GONE-font-size-zero</p><div style='position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden'>GONE-screen-reader-trick</div>"
+            "<div style='width:60px;height:20px;overflow:hidden;white-space:nowrap'>Shown <span style='margin-left:400px'>GONE-clipped-away</span></div>"
+            "<div style='opacity:0'><span style='opacity:1'>GONE-inside-a-faded-parent</span></div>"
+            "<p>Line one<br>Line two</p><p>Joined <b>bold</b> words</p>"
+            "<div style='height:3000px'></div><p>FAR-below-the-window but on the page</p>")),
+        "/demo-steps": lambda q: (200, {}, page("Demo steps", "<h1>Demo</h1><div id='step'>Screen 1: the board</div>"
+            "<button type='button' id='nx' onclick=\"var n=(+this.dataset.n||1)+1;this.dataset.n=n;document.getElementById('step').innerText='Screen '+n+': a finding is shown'\">Next</button>"
+            "<p style='position:absolute;left:-5000px'>HIDDEN-stale-step: an old screen kept off to the side</p>"
+            "<div style='height:3000px'></div><p>BELOW-the-fold note in the demo</p>")),
+        "/forum/thread-1": lambda q: (200, {}, page("Forum thread", "<p>I keep losing my saved plan when I switch tabs.</p>"
+            f"<a id='vendor' href='{server.origin}/pricing'>the vendor's pricing</a>")),
         "/robots.txt": lambda q: (200, {"Content-Type": "text/plain"}, b"User-agent: *\nDisallow: /private\nDisallow: /signup\n"),
         "/private": lambda q: (200, {}, page("Private", "<p>Robots say do not read this.</p>")),
     }

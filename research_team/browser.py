@@ -129,9 +129,112 @@ class PageResult:
                 f"{self.text}{more}{forms}{clicks}\n\nLinks:\n{links}")
 
 
+# Text a person can actually see. Drops hidden, transparent, clipped and off-page text. When viewport_only is true, only what is
+# inside the window right now (this is what 'observed' facts are allowed to rest on).
+VISIBLE_TEXT = """(viewportOnly) => {
+  const W = window.innerWidth, H = window.innerHeight;
+  const SKIP = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','HEAD','TITLE','META','LINK','TEXTAREA','SELECT','OPTION','SVG']);
+  const up = (n) => n.assignedSlot || n.parentElement || (n.parentNode && n.parentNode.host) || null;
+  const alpha = (c) => { const m = /rgba?\\(([^)]+)\\)/.exec(c || ''); if (!m) return /transparent/.test(c || '') ? 0 : 1;
+                         const p = m[1].split(/[ ,\\/]+/).filter(Boolean); return p.length >= 4 ? parseFloat(p[3]) : 1; };
+  const gone = new Map();
+  const chainGone = (el) => {            // display none, near-zero opacity, clipped away: for this element or any parent
+    if (!el) return false;
+    if (gone.has(el)) return gone.get(el);
+    const cs = getComputedStyle(el);
+    let g = cs.display === 'none' || parseFloat(cs.opacity) < 0.05 || cs.contentVisibility === 'hidden'
+         || /rect\\(\\s*0(px)?[ ,]+0(px)?[ ,]+0(px)?[ ,]+0(px)?\\s*\\)/.test(cs.clip || '')
+         || /inset\\(\\s*(50|100)%/.test(cs.clipPath || '');
+    g = g || chainGone(up(el));
+    gone.set(el, g); return g;
+  };
+  const textHidden = (el) => {
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'visible' || alpha(cs.color) < 0.05 || alpha(cs.webkitTextFillColor) < 0.05
+        || parseFloat(cs.fontSize) < 2;
+  };
+  const clips = (el) => { const out = []; for (let a = el; a; a = up(a)) {
+      if (a === document.body || a === document.documentElement) break;
+      const cs = getComputedStyle(a);
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') out.push(a.getBoundingClientRect()); }
+    return out; };
+  const range = document.createRange();
+  const shown = (r, clipRects) => {
+    if (r.width < 1 || r.height < 1) return false;
+    const inside = viewportOnly ? (r.right > 0 && r.left < W && r.bottom > 0 && r.top < H)
+                                : (r.right > 0 && r.left < W && r.bottom + window.scrollY > 0);
+    if (!inside) return false;
+    return clipRects.every(c => Math.min(r.right, c.right) - Math.max(r.left, c.left) >= 2 &&
+                                 Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) >= 2);
+  };
+  const visibleSlice = (node, clipRects) => {
+    range.selectNodeContents(node);
+    const rects = Array.from(range.getClientRects());
+    const good = rects.filter(r => shown(r, clipRects));
+    if (!good.length) return '';
+    if (good.length === rects.length || rects.length <= 1) return node.data;
+    const kept = []; const re = /\\S+/g; let m;      // partly visible: keep only the words that are
+    while ((m = re.exec(node.data))) {
+      range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
+      if (Array.from(range.getClientRects()).some(r => shown(r, clipRects))) kept.push(m[0]);
+    }
+    return ' ' + kept.join(' ') + ' ';
+  };
+  const blockOf = (el) => { while (el && /^(inline|contents)$/.test(getComputedStyle(el).display)) el = up(el); return el; };
+  const out = []; let cur = null, buf = '';
+  const flush = () => { const t = buf.replace(/\\s+/g, ' ').trim(); if (t) out.push(t); buf = ''; };
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      const el = up(node);
+      if (!el) return;
+      if (!node.data.trim()) { if (buf && blockOf(el) === cur) buf += ' '; return; }
+      if (chainGone(el) || textHidden(el)) return;
+      const text = visibleSlice(node, clips(el));
+      if (!text.trim()) return;
+      const block = blockOf(el);
+      if (block !== cur) { flush(); cur = block; }
+      buf += text; return;
+    }
+    if (node.nodeType !== 1) return;
+    if (SKIP.has(node.tagName.toUpperCase())) return;
+    if (chainGone(node)) return;
+    if (node.tagName === 'BR') { flush(); cur = null; return; }
+    if (node.tagName === 'SLOT') { const a = node.assignedNodes(); (a.length ? a : Array.from(node.childNodes)).forEach(walk); return; }
+    (node.shadowRoot ? Array.from(node.shadowRoot.childNodes) : Array.from(node.childNodes)).forEach(walk);
+  };
+  if (document.body) walk(document.body);
+  flush();
+  return out.join('\\n');
+}"""
+
+
+async def visible_text(page, viewport_only: bool = False) -> str:
+    """The text a person can see on a page and in its first real frames. Never hidden, transparent, clipped or off-page text."""
+    text = await page.evaluate(VISIBLE_TEXT, viewport_only)
+    extra = []
+    for frame in BrowserSession.real_frames(page):
+        try:
+            owner = await frame.frame_element()
+            if not await owner.is_visible():
+                continue
+            if viewport_only and not await owner.evaluate(
+                    "(e) => { const r = e.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }"):
+                continue
+            inner = (await frame.evaluate(VISIBLE_TEXT, viewport_only)).strip()
+            if inner:
+                extra.append(f"[Inside a frame from {frame.url[:100]}]\n{inner}")
+        except Exception:
+            continue
+    return text + ("\n\n" + "\n\n".join(extra) if extra else "")
+
+
 class BrowserSession:
+    SETTLE_SECONDS = 6.0     # the picture waits for the screen to stop changing, this long at most
+    SETTLE_GAP = 0.5         # seconds between two pictures that are compared
+    THIRD_PARTY = ("reviews", "forum", "app_store")   # all the customer researcher may read
+
     def __init__(self, project, evidence, settings: dict, limits: dict, counters=None, headless: bool = False,
-                 allow_local: bool = False, playwright=None):
+                 allow_local: bool = False, playwright=None, third_party_only: bool = False, studied_names=()):
         self.project, self.evidence, self.counters = project, evidence, counters
         self.limits, self.headless, self.allow_local = limits, headless, allow_local
         self.delay = float(settings.get("seconds_between_pages", 3))
@@ -143,8 +246,35 @@ class BrowserSession:
         self.pages: dict[str, object] = {}
         self.last_hit: dict[str, float] = {}
         self.clicked_inside: dict[str, dict] = {}   # per company: address -> number of clicks that changed the page in place
+        self.last_copy: dict[str, tuple] = {}   # per company window: (address, text, saved copy id, picture path) of the latest capture
         self.touched: dict[str, set] = {}   # addresses the agent has clicked, scrolled or selected on, per company window
         self.robots = guard.Robots(self._fetch_robots)
+        self.third_party_only = third_party_only
+        self.studied_names = [n for n in (re.sub(r"[^a-z0-9]", "", str(x).casefold()) for x in studied_names) if len(n) >= 4]
+
+    # ---- the customer researcher reads other people's words, never the studied company's own site ------------
+    @staticmethod
+    def _site_of(host: str) -> str:
+        host = (host or "").lower()
+        if ":" in host or re.fullmatch(r"[\d.]+", host):
+            return host   # an IP address is its own site
+        parts = host.removeprefix("www.").split(".")
+        if len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in ("co", "com", "org", "net", "gov", "ac"):
+            return ".".join(parts[-3:])
+        return ".".join(parts[-2:])
+
+    def _own_site_problem(self, url: str) -> str | None:
+        if not self.third_party_only:
+            return None
+        host = (urlparse(url).hostname or "").lower()
+        if not host:
+            return None
+        studied = {self._site_of(urlparse(a).hostname or "") for a in self.evidence.vendor_addresses()}
+        squashed = re.sub(r"[^a-z0-9]", "", host)
+        if self._site_of(host) in studied or any(n in squashed for n in self.studied_names):
+            return ("This is the studied company's own website. The customer researcher may only read reviews, forums and "
+                    "app stores, never the company's own pages or tour.")
+        return None
 
     # ---- windows ------------------------------------------------------------
     async def _playwright(self):
@@ -230,6 +360,8 @@ class BrowserSession:
                 return
             if request.is_navigation_request():
                 guard.check_url(request.url, self.allow_local)
+                if request.frame.parent_frame is None and self._own_site_problem(request.url):
+                    raise Refused(self._own_site_problem(request.url))
                 if self.use_robots and not self.robots.allowed(request.url):
                     raise Refused("robots.txt asks automated tools not to read this page.")
             await route.continue_()
@@ -258,7 +390,8 @@ class BrowserSession:
         real = [f for f in page.frames[1:] if f.url.startswith("http") and not cls.NOISE_FRAMES.search(f.url)]
         return real[:3]
 
-    async def _page_text(self, page) -> str:
+    async def _raw_text(self, page) -> str:
+        """Everything the page holds, hidden parts too. Used only to spot blocks and attempts to give the AI orders."""
         text = await page.inner_text("body")
         extra = []
         for frame in self.real_frames(page):
@@ -321,9 +454,9 @@ class BrowserSession:
         except Refused as error:
             await page.goto("about:blank")
             return PageResult(False, final, blocked=str(error))
-        text = await self._page_text(page) if status else ""
+        raw = await self._raw_text(page) if status else ""
         has_password = await page.locator("input[type=password]").count() > 0
-        reason = guard.detect_block(status, text, has_password) if check_block else None
+        reason = guard.detect_block(status, raw, has_password) if check_block else None
         if reason:
             self._log("capture", final, f"blocked: {reason}")
             self.project.append_jsonl("blocked_sources.jsonl", {"at": self.project.stamp(), "company": company,
@@ -331,15 +464,34 @@ class BrowserSession:
             return PageResult(False, final, status=status, blocked=reason)
         tour_frame = any(guard.is_tour_host(f.url) for f in page.frames[1:])
         kind = self._type_for(key, final, hint, tour_frame)
-        snap = self.evidence.save_snapshot(final, text, kind)
-        shot, image = "", b""
-        try:
-            image = await page.screenshot(type="jpeg", quality=55, full_page=False)
-            shot = f"screenshots/{snap}.jpg"
-            self.project.write_bytes(shot, image)
-        except Exception:
-            image = b""
-        odd = guard.suspicious(text)
+        if self.third_party_only:
+            problem = self._own_site_problem(final) or (
+                None if kind in self.THIRD_PARTY else
+                f"This page is not a review site, forum or app store (it looks like '{kind}'), so the customer researcher may not read it.")
+            if problem:
+                await page.goto("about:blank")
+                self._log("capture", final, f"refused: {problem[:80]}")
+                self.project.append_jsonl("blocked_sources.jsonl", {"at": self.project.stamp(), "company": company,
+                                                                    "address": final, "reason": problem})
+                return PageResult(False, final, status=status, blocked=problem)
+        image, settled = await self._settled_picture(page)
+        if not settled:
+            note = (note + " " if note else "") + (f"[The screen was still changing after {self.SETTLE_SECONDS:g} seconds, "
+                                                   "so this picture and text may show a moment in motion.]")
+            self._log("capture", final, "screen never settled")
+        # Only what is on screen right now can be 'observed'. Pages of other kinds keep everything visible on the page.
+        text = await visible_text(page, kind in guard.IN_PRODUCT) if status else ""
+        last = self.last_copy.get(key)
+        if start > 0 and last and last[:2] == (final, text):   # reading on in a long page is not a new action: same copy, same picture
+            snap, shot = last[2], last[3]
+        else:
+            snap = self.evidence.save_snapshot(final, text, kind, unique=True)   # its own ID: nothing earlier is overwritten
+            shot = ""
+            if image:
+                shot = f"screenshots/{snap}.jpg"
+                self.project.write_bytes(shot, image)
+            self.last_copy[key] = (final, text, snap, shot)
+        odd = guard.suspicious(raw)
         if odd:
             self.project.append_jsonl("suspicious.jsonl", {"at": self.project.stamp(), "address": final, "found": odd})
         if kind in guard.IN_PRODUCT:
@@ -352,9 +504,29 @@ class BrowserSession:
         return PageResult(True, final, status, None, await page.title(), view, len(text), start + len(view) < len(text),
                           snap, shot, image, note, kind, links, odd, forms, clickables)
 
+    async def _settled_picture(self, page) -> tuple[bytes, bool]:
+        """A picture of the window once it stops changing: two identical pictures in a row, 6 seconds at most."""
+        deadline, previous = time.monotonic() + self.SETTLE_SECONDS, None
+        while True:
+            try:
+                image = await page.screenshot(type="jpeg", quality=55, full_page=False)
+            except Exception:
+                return b"", True
+            if previous is not None and image == previous:
+                return image, True
+            previous = image
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return image, False
+            await page.wait_for_timeout(int(min(self.SETTLE_GAP, left) * 1000))
+
     # ---- tools ---------------------------------------------------------------------
     async def open_page(self, company: str, url: str, source_type: str | None = None, start: int = 0) -> PageResult:
         url = guard.check_url(url, self.allow_local)
+        problem = self._own_site_problem(url)
+        if problem:
+            self._log("open_page", url, "refused: the studied company's own site")
+            return PageResult(False, url, blocked=problem)
         if self.use_robots and not self.robots.allowed(url):
             self._log("open_page", url, "robots.txt says no")
             return PageResult(False, url, blocked="robots.txt asks automated tools not to read this page.")

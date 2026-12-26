@@ -1,0 +1,253 @@
+"""Free tests (a real Chrome window, hidden, on made-up local pages; no AI, no internet) for five evidence rules:
+settled pictures, visible-only text, one picture and copy per action, the customer researcher's limits, and search counts."""
+import asyncio
+import json
+import threading
+import time
+
+import pytest
+
+from research_team import real_agents
+from research_team.agents import CallSpec
+from research_team.browser import BrowserSession, visible_text
+from research_team.evidence import Evidence
+from research_team.real_agents import RealResearchers
+from research_team.store import Project
+from testworld.server import TestWorld
+from tests.helpers import cfg
+
+SETTINGS = {"seconds_between_pages": 0, "respect_robots": True, "page_chars_for_model": 12000}
+
+
+class Loop:
+    def __init__(self):
+        self.loop = asyncio.new_event_loop()
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+
+    def run(self, coro, timeout=90):
+        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)
+
+
+@pytest.fixture(scope="module")
+def env(tmp_path_factory):
+    loop = Loop()
+    root = tmp_path_factory.mktemp("fixes") / "p"
+    root.mkdir()
+    project = Project(root)
+    evidence = Evidence(project)
+    with TestWorld() as world:
+        session = BrowserSession(project, evidence, SETTINGS, cfg()["limits"], None, headless=True, allow_local=True)
+        yield type("Env", (), dict(loop=loop, world=world, project=project, evidence=evidence, session=session, root=root))
+        loop.run(session.close_all())
+    evidence.close()
+
+
+def opened(env, path, company="Acme", **kw):
+    return env.loop.run(env.session.open_page(company, env.world.origin + path, **kw))
+
+
+def window(env, company):
+    return env.loop.run(env.session._window(company))[1]
+
+
+# ---- 1. the picture is taken when the screen has stopped changing ------------------------------------------------
+def test_the_picture_waits_until_the_screen_stops_changing(env):
+    page = opened(env, "/settling", company="Settle1")
+    assert page.ok and "Ready: the plan is loaded" in page.text          # not the 'Loading' moment
+    later = env.loop.run(window(env, "Settle1").screenshot(type="jpeg", quality=55, full_page=False))
+    assert page.image == later                                           # what was saved is what the settled screen looks like
+    assert (env.root / page.screenshot).read_bytes() == page.image
+
+
+def test_a_still_page_takes_exactly_two_identical_pictures(env):
+    opened(env, "/docs", company="Settle2")
+    win, count, original = window(env, "Settle2"), [0], None
+    original = win.screenshot
+
+    async def counting(**kw):
+        count[0] += 1
+        return await original(**kw)
+    win.screenshot = counting
+    try:
+        page = env.loop.run(env.session.view_page("Settle2"))
+    finally:
+        win.screenshot = original
+    assert page.ok and count[0] == 2 and "still changing" not in page.note
+
+
+def test_a_screen_that_never_stops_changing_is_taken_after_the_time_limit_and_says_so(env, monkeypatch):
+    assert BrowserSession.SETTLE_SECONDS == 6.0                           # the real limit is 6 seconds
+    monkeypatch.setattr(BrowserSession, "SETTLE_SECONDS", 1.5)            # shortened here so the test is quick
+    started = time.monotonic()
+    page = opened(env, "/never-still", company="Settle3")
+    took = time.monotonic() - started
+    assert page.ok and 1.4 <= took < 6 and "still changing" in page.note and page.image
+
+
+# ---- 2. only text a person can see ---------------------------------------------------------------------------------
+def test_hidden_transparent_clipped_and_off_page_text_is_left_out(env):
+    page = opened(env, "/mixed-text", company="Visible1")
+    raw = env.loop.run(window(env, "Visible1").inner_text("body"))
+    assert "GONE-opacity-zero" in raw and "GONE-off-the-page-left" in raw     # the old way read all of it
+    assert "GONE" not in page.text                                            # the new way reads none of it
+    saved = env.evidence._snapshot_text(page.snapshot_id)[0]
+    assert "GONE" not in saved
+    for shown in ("Visible heading", "Plainly visible words", "FAR-below-the-window but on the page", "Shown"):
+        assert shown in saved                                                 # what a visitor can read stays
+    assert "Line one\nLine two" in saved and "Joined bold words" in saved
+
+
+def test_only_what_is_in_the_window_can_be_observed_in_a_tour(env):
+    first = opened(env, "/demo-steps", company="Tour1")
+    assert first.source_type == "product_site" and "BELOW-the-fold" in first.text   # an ordinary page keeps the whole page
+    for _ in range(3):
+        last = env.loop.run(env.session.click("Tour1", "#nx"))
+    assert last.source_type == "product_demo"
+    saved = env.evidence._snapshot_text(last.snapshot_id)[0]
+    assert "Screen 4: a finding is shown" in saved
+    assert "BELOW-the-fold" not in saved and "HIDDEN-stale-step" not in saved
+    for excerpt in ("BELOW-the-fold note in the demo", "HIDDEN-stale-step: an old screen kept off to the side"):
+        with pytest.raises(Exception, match="not in the saved copy"):
+            env.evidence.save_fact(kind="observed", statement="The demo says this.", subject="Tour1", snapshot=last.snapshot_id,
+                                   excerpt=excerpt, agent="t", pass_no=1, published="2026-12-26")
+    assert env.evidence.save_fact(kind="observed", statement="The demo shows a finding.", subject="Tour1",
+                                  snapshot=last.snapshot_id, excerpt="a finding is shown", agent="t", pass_no=1, published="2026-12-26")
+
+
+def test_a_frame_that_is_hidden_is_not_read(env):
+    opened(env, "/frame-host", company="Frames1")
+    win = window(env, "Frames1")
+    assert "Frame step 1" in env.loop.run(visible_text(win))
+    env.loop.run(win.evaluate("document.getElementById('tour').style.display = 'none'"))
+    assert "Frame step 1" not in env.loop.run(visible_text(win))
+
+
+# ---- 3. every action keeps its own picture and saved copy -----------------------------------------------------------------
+def test_every_action_gets_its_own_picture_and_saved_copy_and_nothing_is_overwritten(env):
+    first = opened(env, "/docs", company="Own1")
+    picture_before = (env.root / first.screenshot).read_bytes()
+    again = opened(env, "/docs", company="Own1", )       # the very same page, the very same words
+    viewed = env.loop.run(env.session.view_page("Own1"))
+    scrolled = env.loop.run(env.session.scroll("Own1", 10))
+    ids = [first.snapshot_id, again.snapshot_id, viewed.snapshot_id, scrolled.snapshot_id]
+    assert len(set(ids)) == 4
+    for page in (first, again, viewed, scrolled):
+        assert (env.root / page.screenshot).exists() and (env.root / f"snapshots/{page.snapshot_id}.txt").exists()
+        assert env.evidence._snapshot_text(page.snapshot_id)               # each copy still matches its fingerprint
+    assert len({p.screenshot for p in (first, again, viewed, scrolled)}) == 4
+    assert (env.root / first.screenshot).read_bytes() == picture_before   # the first picture was not touched
+
+
+def test_reading_on_in_a_long_page_is_not_a_new_action(env):
+    env.session.chars = 20
+    try:
+        one = opened(env, "/docs", company="Own2")
+        two = opened(env, "/docs", company="Own2", start=20)
+        assert one.snapshot_id == two.snapshot_id and one.screenshot == two.screenshot
+    finally:
+        env.session.chars = 12000
+
+
+def test_the_same_words_saved_twice_get_two_ids_only_when_asked(env):
+    a = env.evidence.save_snapshot("https://a.example/x", "same words", "product_site")
+    b = env.evidence.save_snapshot("https://a.example/x", "same words", "product_site")
+    c = env.evidence.save_snapshot("https://a.example/x", "same words", "product_site", unique=True)
+    assert a == b and c != a and c.startswith(a + "-")
+
+
+# ---- 4. the customer researcher never reads the studied company's own site --------------------------------------------------
+@pytest.fixture()
+def customer(env):
+    env.session.use_robots = False
+    env.evidence.save_snapshot(env.world.origin + "/pricing", "Studied company pricing page.", "pricing")
+    session = BrowserSession(env.project, env.evidence, SETTINGS, cfg()["limits"], None, headless=True, allow_local=True,
+                             third_party_only=True, studied_names=["Brightloaf", "Hi"])
+    session.use_robots = False
+    yield session
+    env.loop.run(session.close_all())
+    env.session.use_robots = True
+
+
+def hits(env, path):
+    return len([h for h in env.world.hits if h[2] == path])
+
+
+def test_the_customer_researcher_reads_a_forum_but_not_the_studied_companys_own_pages(env, customer):
+    forum = env.loop.run(customer.open_page("Cust1", env.world.other_origin + "/forum/thread-1"))
+    assert forum.ok and forum.source_type == "forum"
+    before = hits(env, "/pricing")
+    own = env.loop.run(customer.open_page("Cust1", env.world.origin + "/pricing"))
+    assert not own.ok and "own website" in own.blocked and hits(env, "/pricing") == before   # never even requested
+
+
+def test_a_link_from_a_forum_to_the_companys_site_is_not_followed(env, customer):
+    env.loop.run(customer.open_page("Cust2", env.world.other_origin + "/forum/thread-1"))
+    before = hits(env, "/pricing")
+    result = env.loop.run(customer.click("Cust2", "#vendor"))
+    assert not result.ok and hits(env, "/pricing") == before
+
+
+def test_any_page_that_is_not_a_review_forum_or_app_store_is_refused(env, customer):
+    count = env.evidence.db.execute("select count(*) from snapshots").fetchone()[0]
+    for path in ("/docs", "/changelog", "/demo-steps", "/"):
+        page = env.loop.run(customer.open_page("Cust3", env.world.other_origin + path))
+        assert not page.ok and "review site, forum or app store" in page.blocked
+    assert env.evidence.db.execute("select count(*) from snapshots").fetchone()[0] == count
+
+
+def test_a_company_name_in_the_address_marks_it_as_the_companys_own_site(env, customer):
+    for url in ("https://help.brightloaf.example/x", "https://get-brightloaf.com/", "https://brightloaf.zendesk.com/a"):
+        assert customer._own_site_problem(url)
+    for url in ("https://www.g2.com/products/other/reviews", "https://news.ycombinator.com/item?id=1", "https://hi.example/"):
+        assert customer._own_site_problem(url) is None        # a name under 4 letters is too short to match on
+
+
+def test_the_other_researchers_are_not_limited_this_way(env):
+    env.evidence.save_snapshot(env.world.origin + "/pricing", "Studied company pricing page.", "pricing")
+    assert opened(env, "/pricing", company="Comp1").ok
+
+
+def test_the_customer_job_says_reviews_forums_and_app_stores_only():
+    job = real_agents.JOBS["customer_researcher"]
+    assert "review sites, forums and app stores" in job and "help centres and changelogs" not in job
+    assert "Never open the studied companies' own websites" in job
+
+
+# ---- 5. web searches are counted per call ----------------------------------------------------------------------------------
+def run_hook(fn, name, args):
+    return asyncio.run(fn({"tool_name": name, "tool_input": args}, "id", None))
+
+
+def test_each_allowed_web_search_is_counted_and_denied_ones_are_not():
+    state = {"denied": 0, "tool_calls": 0, "allow_local": False, "allowed": real_agents.ALLOWED}
+    fn = RealResearchers._hook(state)
+    assert run_hook(fn, "WebSearch", {"query": "team planning reviews"}) == {}
+    assert run_hook(fn, "WebSearch", {"query": "planning tools forum"}) == {}
+    assert run_hook(fn, "WebSearch", {"query": "planning on reddit"})["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert run_hook(fn, "mcp__r__open_page", {"url": "https://example.com/a"}) == {}
+    assert state["searches"] == 2 and state["denied"] == 1 and state["tool_calls"] == 4
+
+
+def test_the_number_of_searches_is_written_to_tool_stats(env, monkeypatch):
+    """The whole call is run with a stand-in for the AI service (no AI, no money) that makes two searches."""
+    from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
+    from research_team import auth
+
+    async def fake_query(prompt, options):
+        hook = options.hooks["PreToolUse"][0].hooks[0]
+        for q in ("alpha reviews", "beta forum"):
+            await hook({"tool_name": "WebSearch", "tool_input": {"query": q}}, "id", None)
+        yield AssistantMessage(content=[TextBlock(text='{"candidates": ["one"], "gaps": []}')], model="m")
+        yield ResultMessage(subtype="success", duration_ms=1, duration_api_ms=1, is_error=False, num_turns=1, session_id="s",
+                            total_cost_usd=0.0, stop_reason="end_turn")
+
+    monkeypatch.setattr(real_agents, "query", fake_query)
+    monkeypatch.setattr(auth, "sdk_env", lambda cfg: {})
+    monkeypatch.setattr(auth, "check_first_message", lambda *a, **k: None)
+    monkeypatch.setattr(auth, "check_tools", lambda *a, **k: None)
+    spec = CallSpec(role="customer_researcher", step="pass1", model="m", cap_usd=1, max_turns=5, timeout_s=30,
+                    input={"pass": 1}, evidence=env.evidence, project=env.project)
+    result = RealResearchers(headless=True, allow_local=True).run(spec)
+    assert result.output["candidates"] == ["one"] and result.output["stats"]["searches"] == 2
+    last = env.project.read_jsonl("tool_stats.jsonl")[-1]
+    assert last["role"] == "customer_researcher" and last["searches"] == 2

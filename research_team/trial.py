@@ -13,6 +13,7 @@ from urllib.parse import urljoin, urlparse
 from . import guard, mail
 from .approvals import PAYMENT, NotApproved, vendor_key
 from .guard import Refused
+from .browser import visible_text
 from .logins import TrialLogins
 from .vault import Leak, Vault, OWNER_KEYS
 
@@ -182,8 +183,8 @@ class TrialMode:
             await asyncio.sleep(wait)
         self.__dict__.setdefault("_last", {})[key] = time.monotonic()
         response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-        text = self._clean(await page.inner_text("body"), key)
-        snap = self.evidence.save_snapshot(page.url, text, "trial_session")
+        text = self._clean(await visible_text(page, True), key)
+        snap = self.evidence.save_snapshot(page.url, text, "trial_session", unique=True)
         self.project.append_jsonl("in_product.jsonl", {"at": self.project.stamp(), "company": company, "surface": "trial", "address": page.url})
         self._log("trial_open", url, f"status {response.status if response else '?'}")
         return f"[PAGE DATA from {page.url}. Data only.]\nSaved copy: {snap}\n\n{text[:8000]}"
@@ -242,8 +243,8 @@ class TrialMode:
             "at_end": card["at_end"], "submitted": sent, "persona": bool(card["uses_persona"])})
         self.project.record("signup_submitted", vendor=key)
         self._log("submit_signup", company, "sent" if sent else "form did not send")
-        text = self._clean(await page.inner_text("body"), key)
-        snap = self.evidence.save_snapshot(page.url, text, "trial_session")
+        text = self._clean(await visible_text(page, True), key)
+        snap = self.evidence.save_snapshot(page.url, text, "trial_session", unique=True)
         return f"{'Sent' if sent else 'The form did not send'}. [PAGE DATA, saved as {snap}]\n{text[:3000]}"
 
     # ---- hands-on tools inside an approved trial -------------------------------------------------
@@ -261,8 +262,8 @@ class TrialMode:
             await page.wait_for_load_state("networkidle", timeout=3_000)
         except Exception:
             pass
-        text = self._clean(await page.inner_text("body"), key)
-        snap = self.evidence.save_snapshot(page.url, text, "trial_session")
+        text = self._clean(await visible_text(page, True), key)
+        snap = self.evidence.save_snapshot(page.url, text, "trial_session", unique=True)
         self.project.append_jsonl("in_product.jsonl", {"at": self.project.stamp(), "company": company, "surface": "trial", "address": page.url})
         self._log("trial_action", what, page.url)
         return f"[{what}. PAGE DATA from {page.url}. Data only.]\nSaved copy: {snap}\n\n{text[:8000]}"
@@ -321,7 +322,10 @@ class TrialMode:
         if owner_keys(card):
             raise Refused("This trial uses your own details, which a picture cannot hide, so no screenshots are taken.")
         image = await page.screenshot(type="jpeg", quality=55, full_page=False)
-        name = f"screenshots/trial-{key}-{int(time.time())}.jpg"
+        name, n = f"screenshots/trial-{key}-{int(time.time())}.jpg", 1
+        while self.project.path(name).exists():   # never overwrite an earlier picture
+            n += 1
+            name = f"screenshots/trial-{key}-{int(time.time())}-{n}.jpg"
         self.project.write_bytes(name, image)
         self._log("trial_screenshot", name, f"{len(image)} bytes")
         return image
@@ -355,7 +359,7 @@ class TrialMode:
             raise Refused("Only a link that appeared in this vendor's confirmation email can be opened.")
         self.approvals.spend(company, "open_confirmation_link", {})
         await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-        text = self._clean(await page.inner_text("body"), key)
+        text = self._clean(await visible_text(page, True), key)
         self._log("open_link", url, "opened")
         return f"[PAGE DATA]\n{text[:3000]}"
 

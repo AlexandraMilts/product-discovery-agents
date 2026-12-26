@@ -88,9 +88,11 @@ The approved sign-up, its confirmation email and its link each work ONCE. If a t
 that task.
 When done, reply with ONLY this JSON: {{"gaps": ["what you could not test", ...]}}""",
     "customer_researcher": """JOB: find what users of these kinds of products complain about or struggle with, from public review
-sites, forums, help centres and changelogs (NOT Reddit). Save each as a user_report fact with the exact quote as excerpt.
+sites, forums and app stores (NOT Reddit). Save each as a user_report fact with the exact quote as excerpt.
 Publicly named people quoted in their job role may be named with their source; never a forum username or private details.
 At most {rounds} web searches.
+Use ONLY review sites, forums and app stores. Never open the studied companies' own websites, help centres, changelogs or
+tours: the browser refuses them. Pages from other kinds of sources are not for you.
 When done, reply with ONLY this JSON: {{"candidates": ["short problem description", ...], "gaps": ["what you could not find", ...]}}""",
 }
 
@@ -364,6 +366,8 @@ class RealResearchers:
                     guard.check_url(str(args.get("url", "")), allow_local=state["allow_local"])
                 except Refused as error:
                     deny = str(error)
+            if not deny and name == "WebSearch":
+                state["searches"] = state.get("searches", 0) + 1   # counted per call, written to tool_stats.jsonl
             if deny:
                 state["denied"] += 1
                 return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -374,13 +378,16 @@ class RealResearchers:
     async def _run(self, spec: CallSpec) -> AgentResult:
         project = spec.project
         project.path("work").mkdir(parents=True, exist_ok=True)
-        state = {"pages": 0, "screenshots": 0, "refused": 0, "rejected": 0, "denied": 0, "tool_calls": 0, "facts": [],
+        state = {"pages": 0, "screenshots": 0, "refused": 0, "rejected": 0, "denied": 0, "tool_calls": 0, "searches": 0, "facts": [],
                  "allow_local": self.allow_local, "allowed": ALLOWED, "cards": [], "steps": []}
         before = {f["id"] for f in spec.evidence.facts()}
         from . import config as config_mod
         cfg = config_mod.load()
+        third_party = spec.role == "customer_researcher"   # reads reviews, forums and app stores, never the studied company's own site
+        studied = list(project.read_json("work/companies.json", {}).get("list", [])) if third_party else []
         session = BrowserSession(project, spec.evidence, cfg["settings"], cfg["limits"],
-                                 spec.counters, headless=self.headless, allow_local=self.allow_local)
+                                 spec.counters, headless=self.headless, allow_local=self.allow_local,
+                                 third_party_only=third_party, studied_names=studied)
         lim = cfg["limits"]
         key = self.job_key(spec)
         base = {t.name: t for t in self._tools(spec, session, state)}
@@ -438,7 +445,7 @@ class RealResearchers:
         new = [f for f in spec.evidence.facts() if f["id"] not in before]
         cost = getattr(result, "total_cost_usd", None) if result is not None else None
         output = {"new_facts": len(new), "fact_ids": [f["id"] for f in new],
-                  "stats": {k: state[k] for k in ("pages", "refused", "rejected", "denied", "tool_calls")}}
+                  "stats": {k: state[k] for k in ("pages", "refused", "rejected", "denied", "tool_calls", "searches")}}
         project.append_jsonl("tool_stats.jsonl", {"at": project.stamp(), "role": spec.role, "step": spec.step, **output["stats"],
                                                   "facts": len(new)})
         parsed = self._json(text)

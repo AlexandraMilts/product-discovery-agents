@@ -75,7 +75,10 @@ class Evidence:
 
     # ---- saved copies -----------------------------------------------------
     @_locked
-    def save_snapshot(self, address: str, text: str, source_type: str, provided_by_owner: bool = False) -> str:
+    def save_snapshot(self, address: str, text: str, source_type: str, provided_by_owner: bool = False,
+                      unique: bool = False) -> str:
+        """Save a copy of a page. With unique=True (every browser action) the copy always gets its own ID and file:
+        an earlier copy, or the picture saved under the same ID, is never overwritten."""
         if not address.strip():
             raise Rejected("A saved page needs an address.")
         if source_type not in SOURCE_TYPES:
@@ -83,6 +86,13 @@ class Evidence:
         data = text.encode("utf-8")
         digest = hashlib.sha256(data).hexdigest()
         snap_id = "S" + digest[:12]
+        if unique:
+            base, n = snap_id, 1
+            while (self.db.execute("select 1 from snapshots where id=?", (snap_id,)).fetchone()
+                   or self.project.path(f"snapshots/{snap_id}.txt").exists()
+                   or self.project.path(f"screenshots/{snap_id}.jpg").exists()):
+                n += 1
+                snap_id = f"{base}-{n}"
         if not self.db.execute("select 1 from snapshots where id=?", (snap_id,)).fetchone():
             path = f"snapshots/{snap_id}.txt"
             self.project.write_bytes(path, data)
@@ -90,6 +100,13 @@ class Evidence:
                 snap_id, address, source_type, self.project.stamp(), digest, path, int(provided_by_owner)))
             self.db.commit()
         return snap_id
+
+    @_locked
+    def vendor_addresses(self) -> list[str]:
+        """Addresses of saved pages that a company wrote itself (its site, pricing, docs, help centre, tour...)."""
+        marks = ",".join("?" for _ in VENDOR_OWNED)
+        rows = self.db.execute(f"select distinct address from snapshots where source_type in ({marks})", tuple(VENDOR_OWNED)).fetchall()
+        return [r["address"] for r in rows]
 
     @_locked
     def _snapshot_text(self, snap_id: str) -> tuple[str, sqlite3.Row]:
