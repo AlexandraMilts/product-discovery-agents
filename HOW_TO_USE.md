@@ -91,7 +91,7 @@ If a run stops at a limit, `status` says what is missing and why. Nothing is ret
 
 Nothing here can touch a real service until you turn on `hands_on_enabled` in `config.toml` **and** answer an approval card.
 
-1. After the research passes, the researcher may ask for access it needs. Each ask is a **card** showing the company, the exact fields and values, persona or not, the vendor's terms, trial length and what happens at the end.
+1. After the competitor and customer passes, the researcher may ask for access it needs. Each ask is a **card** showing the company, the exact fields and values, persona or not, the vendor's terms, trial length and what happens at the end.
 2. Answer each card: `.\research answer NAME ITEM yes` (or `no`). A card whose terms ban it needs `override`.
 3. Only approved vendors get a hands-on test. The tester can sign up, read that vendor's confirmation email and open its link, each once. Inside an approved trial it can also click, type made-up text, choose and scroll, on the approved domains only.
 4. Sending an email needs its own card with the exact text. A persona never writes to a person.

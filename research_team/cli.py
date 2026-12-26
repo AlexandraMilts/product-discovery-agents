@@ -64,7 +64,7 @@ def _say_status(runner: Runner) -> None:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="research", description="Product research team: AI researchers with a plain-Python runner and hard safety rules.")
+    parser = argparse.ArgumentParser(prog="research", description="Product discovery agents: AI agents with a plain-Python runner and hard safety rules.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     new = sub.add_parser("new", help="Start a new project folder with a brief.")
     new.add_argument("name"); new.add_argument("question", nargs="?", default="",
@@ -101,7 +101,7 @@ def main(argv=None) -> int:
             from . import precheck
             print("Free browser check (no AI call, no cost). A Chrome window will open. Please watch it.")
             result = precheck.run_check(_base())
-            print("PASSED. Paid research may start for the next "
+            print("PASSED. Paid discovery runs may start for the next "
                   f"{config_mod.load()['settings'].get('browser_check_minutes', 60)} minutes." if result["passed"]
                   else f"FAILED: {result['error']}")
             return 0 if result["passed"] else 1

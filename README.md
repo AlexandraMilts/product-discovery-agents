@@ -31,12 +31,12 @@ Every fact is labelled by where it really came from: `vendor_claim` (a company's
 ## Safety rules (enforced in code, covered by tests)
 
 - Nothing is paid, signed up for, sent, or submitted for you without an **approval card**: single-use, tied to the exact values, expiring after 24 hours.
-- No forms are submitted and no accounts created during research. A page's own background requests work; real form sends, uploads and edits are blocked.
+- No forms are submitted and no accounts created during discovery. A page's own background requests work; real form sends, uploads and edits are blocked.
 - It never solves CAPTCHAs, never gets around paywalls, blocks or trial limits, and respects `robots.txt`.
 - It never reads Reddit by any automated route and never touches other customers' data.
 - Your identity is stored only in the OS keychain. Agents see placeholders, and every outgoing page and message is checked for leaks. A made-up persona is for self-serve sign-up forms only and is never used with a person.
 - The API key is typed at a hidden prompt and kept in the OS keychain, never in a file, log or commit.
-- **No paid research starts** unless a free browser check has just passed in a visible Chrome window.
+- **No paid discovery run starts** unless a free browser check has just passed in a visible Chrome window.
 - A hard money cap per project, a lower cap per call, and a stop after repeated failures.
 - Your data lives **outside** this code folder (see below), and a commit-time scan blocks keys and words from your private list.
 
@@ -76,7 +76,7 @@ python -m venv .venv
 .\research answer demo 0 approve # answer each stop; run again
 ```
 
-For real research (this costs money):
+For a real discovery run (this costs money):
 
 ```powershell
 .\research key set               # type your API key at the hidden prompt

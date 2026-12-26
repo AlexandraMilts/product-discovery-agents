@@ -56,7 +56,7 @@ checker = "claude-sonnet-5-6"      # not used while checker_enabled = false
 
 [settings]
 visible_browser = true                # real runs open a visible Chrome window (a new private profile, never yours)
-browser_check_minutes = 60            # no paid research starts unless the free browser check passed this recently
+browser_check_minutes = 60            # no paid discovery run starts unless the free browser check passed this recently
 auth = "api_key"                      # the API key comes from the Windows keychain. Real calls refuse to run without it
 agents = "practice"                   # practice = fake agents (free). real = the real researchers (paid)
 priced_models = ["claude-sonnet-5-6", "claude-opus-5-6"]
