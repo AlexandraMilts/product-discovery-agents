@@ -389,7 +389,7 @@ class RealResearchers:
                  "allow_local": self.allow_local, "allowed": ALLOWED, "cards": [], "steps": []}
         before = {f["id"] for f in spec.evidence.facts()}
         from . import config as config_mod
-        cfg = config_mod.load()
+        cfg = config_mod.for_project(project)   # this project's saved limits and settings, not the main config.toml
         third_party = spec.role == "customer_researcher"   # reads reviews, forums and app stores, never the studied company's own site
         studied = list(project.read_json("work/companies.json", {}).get("list", [])) if third_party else []
         session = BrowserSession(project, spec.evidence, cfg["settings"], cfg["limits"],
@@ -430,14 +430,14 @@ class RealResearchers:
             allowed_tools=state["allowed"],
             disallowed_tools=["Bash", "Read", "Write", "Edit", "WebFetch", "Task", "NotebookEdit", "Glob", "Grep"],
             permission_mode="dontAsk", max_turns=spec.max_turns, max_budget_usd=spec.cap_usd,
-            system_prompt=RULES + "\n\n" + job, extra_args=NO_SESSION_FILES, env=auth.sdk_env(self._config()),
+            system_prompt=RULES + "\n\n" + job, extra_args=NO_SESSION_FILES, env=auth.sdk_env(cfg),
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self._hook(state)], on_failure="block")]})
         prompt = "THE OWNER'S BRIEF\n" + (spec.brief or "(no brief)") + "\n\n" + "\n\n".join(extras)
         text, result = "", None
         try:
             async with asyncio.timeout(spec.timeout_s):
                 async for message in query(prompt=prompt, options=options):
-                    auth.check_first_message(message, self._config())
+                    auth.check_first_message(message, cfg)
                     auth.check_tools(message, state["allowed"])
                     if spec.cancelled.is_set():
                         break

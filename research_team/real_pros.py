@@ -143,6 +143,7 @@ class ProRunner:
 
     async def _ask(self, spec: CallSpec, system: str, prompt: str):
         denied = {"n": 0}
+        cfg = config_mod.for_project(spec.project)
 
         async def guard(input_data, tool_use_id, context):  # these agents have no tools at all
             denied["n"] += 1
@@ -152,12 +153,12 @@ class ProRunner:
             model=spec.model, cli_path=self.cli_path, cwd=str(spec.project.path("work")), setting_sources=[],
             strict_mcp_config=True, tools=[], allowed_tools=[], permission_mode="dontAsk", max_turns=2,
             max_budget_usd=spec.cap_usd, system_prompt=system, extra_args=NO_SESSION_FILES,
-            env=auth.sdk_env(config_mod.load()),
+            env=auth.sdk_env(cfg),
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[guard], on_failure="block")]})
         text, result = "", None
         async with asyncio.timeout(spec.timeout_s):
             async for message in query(prompt=prompt, options=options):
-                auth.check_first_message(message, config_mod.load())
+                auth.check_first_message(message, cfg)
                 if spec.cancelled.is_set():
                     break
                 if isinstance(message, AssistantMessage):
@@ -176,7 +177,7 @@ class ProRunner:
         return value if isinstance(value, dict) else None
 
     async def _run(self, spec: CallSpec) -> AgentResult:
-        lim = config_mod.load()["limits"]
+        lim = config_mod.for_project(spec.project)["limits"]
         step, ev, inp = spec.step, spec.evidence, spec.input
         key = "report" if step.startswith("report_") else step
         if key not in JOBS:

@@ -179,12 +179,12 @@ class Runner:
         self.counters.use("same_action_repeat_max", key)  # the same call 4 times is blocked
         if getattr(self.agents, "needs_browser", False):  # no paid call unless the free browser check just passed
             from . import precheck
-            why = precheck.stale_reason(self.project.root.parents[1], float(config_mod.load()["settings"].get("browser_check_minutes", 60)))
+            why = precheck.stale_reason(self.project.root.parents[1], float(self.config["settings"].get("browser_check_minutes", 60)))
             if why:
                 raise LimitReached("browser_check", why)
         if getattr(self.agents, "needs_key", False):
             try:
-                auth.sdk_env(config_mod.load())  # no key: refuse now, before any money is set aside
+                auth.sdk_env(self.config)  # no key: refuse now, before any money is set aside
             except auth.AuthProblem as error:
                 raise LimitReached("api_key", str(error))
         pot = config_mod.ROLE_POT[role]

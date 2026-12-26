@@ -122,9 +122,13 @@ def test_a_real_run_opens_a_visible_window_unless_the_setting_is_turned_off(tmp_
     assert seen == [False]  # the shipped settings: a visible window
     shipped = config_mod.load()
     shipped["settings"]["visible_browser"] = False
-    monkeypatch.setattr(config_mod, "load", lambda: shipped)
+    monkeypatch.setattr(config_mod, "load", lambda: shipped)   # the MAIN file now says hidden...
     cli._runner(root.name)
-    assert seen == [False, True]
+    assert seen == [False, False]  # ...but the project keeps its own saved setting
+    conf["settings"]["visible_browser"] = False                # the project's own setting says hidden
+    (root / "config.json").write_text(json.dumps(conf), encoding="utf-8")
+    cli._runner(root.name)
+    assert seen == [False, False, True]
 
 
 def test_what_was_seen_in_the_product_itself_is_worked_out_from_the_saved_pages(tmp_path):

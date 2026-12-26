@@ -29,6 +29,23 @@ def load(path: Path | None = None) -> dict:
     return config
 
 
+def for_project(project) -> dict:
+    """The settings and limits saved with one project. Real calls use these, never the main config.toml
+    (which only gives the starting values for a new project). Older projects without a saved copy fall back to it."""
+    saved = project.read_json("config.json") if project is not None else None
+    return saved if saved else load()
+
+
+def with_companies(config: dict, number: int) -> dict:
+    """A copy for one new project that studies this many companies."""
+    if isinstance(number, bool) or not isinstance(number, int) or not 1 <= number <= 10:
+        raise ConfigError("The number of companies must be a whole number from 1 to 10.")
+    changed = copy.deepcopy(config)
+    changed["limits"]["companies_max"] = number
+    check(changed)
+    return changed
+
+
 def check(config: dict) -> None:
     limits = config["limits"]
     for name, value in limits.items():

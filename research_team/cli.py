@@ -25,7 +25,7 @@ def _runner(name: str) -> Runner:
     mode = json.loads((root / "config.json").read_text(encoding="utf-8"))["settings"].get("agents", "practice")
     if mode in ("real", "real_researchers"):  # real researchers, tester and the two PROs. The Checker is off.
         from .real_agents import RealResearchers
-        visible = bool(config_mod.load()["settings"].get("visible_browser", True))
+        visible = bool(json.loads((root / "config.json").read_text(encoding="utf-8"))["settings"].get("visible_browser", True))
         return Runner(root, RealResearchers(headless=not visible, fallback=PracticeAgents()))
     return Runner(root, PracticeAgents())
 
@@ -75,6 +75,8 @@ def main(argv=None) -> int:
     new.add_argument("--competes", action="store_true", help="You compete with these companies.")
     new.add_argument("--day-rate", default="", help='Optional, for example "800 EUR".')
     new.add_argument("--real", action="store_true", help="Use the real researchers (they spend real money). Without it: practice agents.")
+    new.add_argument("--companies", type=int, default=None, metavar="NUMBER",
+                     help="How many companies this project studies (1 to 10; default from config.toml).")
     new.add_argument("--budget", type=float, default=None, help="Money cap for this project in USD (default from config.toml).")
     for name, text in (("run", "Run a project from its saved step."), ("resume", "Carry on after a stop."),
                        ("status", "Show where a project is and what waits for you."),
@@ -156,15 +158,20 @@ def main(argv=None) -> int:
             base = config_mod.load()
             budget = args.budget if args.budget is not None else float(base["settings"]["default_new_project_budget_usd"])
             chosen = config_mod.scaled(base, budget)
+            if args.companies is not None:
+                try:
+                    chosen = config_mod.with_companies(chosen, args.companies)
+                except config_mod.ConfigError as error:
+                    raise SystemExit(str(error))
             chosen["settings"]["agents"] = "real" if args.real else "practice"
             root = Runner.create(_base(), args.name, question, chosen, args.decision, args.scope, args.competes, args.day_rate,
                                  brief_text=brief_text)
-            print(f"Created {root}\nMoney cap for this project: ${budget:g}\nNext: research run {args.name}")
+            print(f"Created {root}\nMoney cap for this project: ${budget:g}. Companies to study: {chosen['limits']['companies_max']}\nNext: research run {args.name}")
             return 0
         runner = _runner(args.name)
         if args.cmd in ("run", "resume") and getattr(runner.agents, "needs_browser", False):
             from . import precheck
-            precheck.ensure(_base(), float(config_mod.load()["settings"].get("browser_check_minutes", 60)))
+            precheck.ensure(_base(), float(runner.config["settings"].get("browser_check_minutes", 60)))
         if args.cmd in ("run", "resume"):
             print(f"Finished with status: {runner.run()}")
             _say_status(runner)
