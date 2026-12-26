@@ -21,7 +21,7 @@ def _base() -> Path:
 def _runner(name: str) -> Runner:
     root = _base() / "projects" / name
     if not root.exists():
-        raise SystemExit(f"There is no project called '{name}'. Use 'research new {name} ...' first.")
+        raise SystemExit(f"There is no project called '{name}'. Use 'discovery new {name} ...' first.")
     mode = json.loads((root / "config.json").read_text(encoding="utf-8"))["settings"].get("agents", "practice")
     if mode in ("real", "real_researchers"):  # real researchers, tester and the two PROs. The Checker is off.
         from .real_agents import RealResearchers
@@ -53,18 +53,18 @@ def _say_status(runner: Runner) -> None:
         print(f"Waiting for you [{number}]: {item['question']}")
         if item["kind"] == "stop":
             print(f"   Read: {', '.join('reports/' + r + '.md' for r in item['reports'])}")
-            print(f"   Then: research answer {s['name']} {number} approve | send_back \"comment\" | end")
+            print(f"   Then: discovery answer {s['name']} {number} approve | send_back \"comment\" | end")
         elif item["kind"] == "review":
             print(f"   Read: {', '.join('projects/' + s['name'] + '/' + f for f in item['read']) or 'nothing new'}")
-            print(f"   Then: research answer {s['name']} {number} approve | end")
+            print(f"   Then: discovery answer {s['name']} {number} approve | end")
         elif item["kind"] == "network":
-            print(f"   Then: research answer {s['name']} {number} yes")
+            print(f"   Then: discovery answer {s['name']} {number} yes")
     if s["status"] == "stopped_limit":
-        print("Only you can allow more: research allow-more <project> <limit> <amount>")
+        print("Only you can allow more: discovery allow-more <project> <limit> <amount>")
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="research", description="Product discovery agents: AI agents with a plain-Python runner and hard safety rules.")
+    parser = argparse.ArgumentParser(prog="discovery", description="Product discovery agents: AI agents with a plain-Python runner and hard safety rules.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     new = sub.add_parser("new", help="Start a new project folder with a brief.")
     new.add_argument("name"); new.add_argument("question", nargs="?", default="",
@@ -110,7 +110,7 @@ def main(argv=None) -> int:
         if args.cmd == "workspace":
             if args.action == "set":
                 if not args.folder:
-                    raise SystemExit("Say which folder: research workspace set <folder>")
+                    raise SystemExit("Say which folder: discovery workspace set <folder>")
                 print(f"Workspace folder set to {workspace.set_folder(args.folder)}\n"
                       "Briefs, projects and checks are kept there. Nothing else is written in the code folder.")
             else:
@@ -121,9 +121,9 @@ def main(argv=None) -> int:
             if args.action == "set":
                 import getpass
                 auth.save(getpass.getpass("Your Anthropic API key (hidden, saved in the Windows keychain only): "))
-                print("Saved in the Windows keychain. It is never written to a file or log. Check it with: research key status")
+                print("Saved in the Windows keychain. It is never written to a file or log. Check it with: discovery key status")
             elif args.action == "status":
-                print("API key:", "saved in the Windows keychain" if auth.is_saved() else "NOT saved. Run: research key set")
+                print("API key:", "saved in the Windows keychain" if auth.is_saved() else "NOT saved. Run: discovery key set")
             else:
                 auth.forget()
                 print("The API key was removed from the Windows keychain.")
@@ -134,7 +134,7 @@ def main(argv=None) -> int:
             if args.action == "set":
                 import getpass
                 if not args.key:
-                    raise SystemExit("Say which detail: research identity set name")
+                    raise SystemExit("Say which detail: discovery identity set name")
                 vault.set(args.key, getpass.getpass(f"Your {args.key} (hidden, saved in the Windows keychain only): "))
                 print(f"Saved '{args.key}' in the Windows keychain. It is never written to a file or log.")
             elif args.action == "list":
@@ -166,7 +166,7 @@ def main(argv=None) -> int:
             chosen["settings"]["agents"] = "real" if args.real else "practice"
             root = Runner.create(_base(), args.name, question, chosen, args.decision, args.scope, args.competes, args.day_rate,
                                  brief_text=brief_text)
-            print(f"Created {root}\nMoney cap for this project: ${budget:g}. Companies to study: {chosen['limits']['companies_max']}\nNext: research run {args.name}")
+            print(f"Created {root}\nMoney cap for this project: ${budget:g}. Companies to study: {chosen['limits']['companies_max']}\nNext: discovery run {args.name}")
             return 0
         runner = _runner(args.name)
         if args.cmd in ("run", "resume") and getattr(runner.agents, "needs_browser", False):

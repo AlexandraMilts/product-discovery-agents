@@ -1,8 +1,8 @@
 import pytest
 
-from research_team.logins import TrialLogins
-from research_team.store import Project
-from research_team.vault import Leak, MemoryBackend, Vault, make_persona, new_password
+from discovery_team.logins import TrialLogins
+from discovery_team.store import Project
+from discovery_team.vault import Leak, MemoryBackend, Vault, make_persona, new_password
 
 
 @pytest.fixture()

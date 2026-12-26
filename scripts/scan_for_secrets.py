@@ -32,7 +32,7 @@ ALLOWED_EMAILS = {"@gmail.com"}  # appears only as a value the tests must REFUSE
 
 
 def workspace_folder() -> Path | None:
-    raw = os.environ.get("RESEARCH_WORKSPACE", "")
+    raw = os.environ.get("DISCOVERY_WORKSPACE", "")
     local = ROOT / "local.toml"
     if not raw and local.exists():
         try:

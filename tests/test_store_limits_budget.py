@@ -2,10 +2,10 @@ import threading
 
 import pytest
 
-from research_team import config as C
-from research_team.budget import Budget, BudgetExhausted, ModelNotPriced
-from research_team.limits import Counters, LimitReached
-from research_team.store import AlreadyRunning, DamagedFile, OutsideProject, Project, ProjectLock
+from discovery_team import config as C
+from discovery_team.budget import Budget, BudgetExhausted, ModelNotPriced
+from discovery_team.limits import Counters, LimitReached
+from discovery_team.store import AlreadyRunning, DamagedFile, OutsideProject, Project, ProjectLock
 from tests.helpers import cfg, read
 
 

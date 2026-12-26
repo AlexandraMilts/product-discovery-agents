@@ -2,11 +2,11 @@
 import json, shutil, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
-from research_team import config as C, workspace
-from research_team.agents import CallSpec
-from research_team.evidence import Evidence
-from research_team.real_pros import ProRunner
-from research_team.store import Project
+from discovery_team import config as C, workspace
+from discovery_team.agents import CallSpec
+from discovery_team.evidence import Evidence
+from discovery_team.real_pros import ProRunner
+from discovery_team.store import Project
 
 OUT = workspace.folder() / "checks" / "smoke-results"; OUT.mkdir(parents=True, exist_ok=True)
 root = workspace.folder() / "checks" / "smoke-scratch" / "_prosmoke"

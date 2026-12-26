@@ -1,6 +1,6 @@
 # Limits and settings. A copy is saved into each project when it is created,
 # so editing this file never changes a project that already exists.
-# To raise a limit for one project, use:  .\research allow-more
+# To raise a limit for one project, use:  .\discovery allow-more
 
 [limits]
 companies_max = 1                     # companies studied per project

@@ -2,9 +2,9 @@ import copy
 import json
 from pathlib import Path
 
-from research_team import config as C
-from research_team.agents import AgentResult, PracticeAgents
-from research_team.runner import Killed, Runner
+from discovery_team import config as C
+from discovery_team.agents import AgentResult, PracticeAgents
+from discovery_team.runner import Killed, Runner
 
 
 def shipped():
@@ -106,7 +106,7 @@ def ask_for_a_card(company="A Co", companies=("A Co", "B Co")):
     """A practice 'researcher' that queues one sign-up card, the way the real request_access tool will."""
     def behave(spec):
         if spec.step == "access_plan":
-            from research_team.approvals import Approvals, Card
+            from discovery_team.approvals import Approvals, Card
             snap = spec.evidence.save_snapshot("https://practice.invalid/terms", "You may use the service for your own business.",
                                                "product_site")
             Approvals(spec.project, spec.counters, spec.evidence, 24).request(Card(

@@ -21,7 +21,7 @@ class Repo:
         (self.path / "scripts").mkdir()
         for name in ("scan_for_secrets.py", "install_git_hooks.py"):
             shutil.copy(SCRIPTS / name, self.path / "scripts" / name)
-        self.env = {**os.environ, "RESEARCH_WORKSPACE": str(self.ws)}
+        self.env = {**os.environ, "DISCOVERY_WORKSPACE": str(self.ws)}
         if words is not None:
             (self.ws / "private_words.txt").write_text("# my private words\n" + "\n".join(words) + "\n", encoding="utf-8")
         self.git("init", "-q")

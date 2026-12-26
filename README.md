@@ -50,7 +50,7 @@ Every fact is labelled by where it really came from: `vendor_claim` (a company's
 - The AI reading text that exists only in a screenshot, and choosing a button from the list of clickable items (one small paid call on a local test page).
 
 **Not yet tested on real products:**
-- **Web search** inside a real research run. It is switched on, but no real run has used it yet.
+- **Web search** inside a real discovery run. It is switched on, but no real run has used it yet.
 - **Problem framing, solution options and report writing on real evidence.** The two PROs have been run for real only on invented facts; no real project has reached those stages.
 - **A complete real run** from brief to final reports, and the review stops with real material.
 - **Hands-on trials** (sign-ups, confirmation emails). Built and tested only against the local fake site, and never used on any real service.
@@ -67,22 +67,22 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # 1. Choose where YOUR data lives. It must be outside this folder.
-.\research workspace set D:\my-research-data
+.\discovery workspace set D:\my-discovery-data
 
 # 2. Try it for free with practice agents (no AI, no cost) on the example brief
-.\research new demo --brief examples\pottery-studio-scheduling.md
-.\research run demo
-.\research status demo           # says what waits for you
-.\research answer demo 0 approve # answer each stop; run again
+.\discovery new demo --brief examples\pottery-studio-scheduling.md
+.\discovery run demo
+.\discovery status demo           # says what waits for you
+.\discovery answer demo 0 approve # answer each stop; run again
 ```
 
 For a real discovery run (this costs money):
 
 ```powershell
-.\research key set               # type your API key at the hidden prompt
-.\research check-browser         # free; opens Chrome on a public page. Must pass before paid work
-.\research new my-project --brief D:\my-research-data\briefs\my-brief.md --real --budget 10
-.\research run my-project
+.\discovery key set               # type your API key at the hidden prompt
+.\discovery check-browser         # free; opens Chrome on a public page. Must pass before paid work
+.\discovery new my-project --brief D:\my-discovery-data\briefs\my-brief.md --real --budget 10
+.\discovery run my-project
 ```
 
 More in [HOW_TO_USE.md](HOW_TO_USE.md). Limits and settings are in `config.toml`; a copy is saved into each project when it is created.

@@ -1,13 +1,13 @@
-"""The free browser check, and the lock that needs it before any paid research. No AI call. One test opens a visible Chrome window."""
+"""The free browser check, and the lock that needs it before any paid discovery run. No AI call. One test opens a visible Chrome window."""
 import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from research_team import precheck
-from research_team.agents import PracticeAgents
-from research_team.runner import Runner
-from research_team.precheck import stale_reason
+from discovery_team import precheck
+from discovery_team.agents import PracticeAgents
+from discovery_team.runner import Runner
+from discovery_team.precheck import stale_reason
 from testworld.server import TestWorld
 from tests.helpers import cfg, drive, make, read, spent
 
@@ -55,7 +55,7 @@ class NeedsBrowser(PracticeAgents):
 def test_without_a_good_check_no_call_starts_and_no_money_is_set_aside(tmp_path):
     root = make(tmp_path, config=cfg())
     status, _ = drive(root, NeedsBrowser())
-    assert status == "stopped_limit" and "research check-browser" in read(root, "state.json")["stop_reason"]
+    assert status == "stopped_limit" and "discovery check-browser" in read(root, "state.json")["stop_reason"]
     assert read(root, "budget.json")["calls"] == [] and spent(root) == 0
 
 
@@ -104,7 +104,7 @@ def test_a_check_that_cannot_click_fails_and_unlocks_nothing(tmp_path):
 
 # ---- real runs open a visible window ---------------------------------------------------------------------------
 def test_a_real_run_opens_a_visible_window_unless_the_setting_is_turned_off(tmp_path, monkeypatch):
-    from research_team import cli, config as config_mod, real_agents
+    from discovery_team import cli, config as config_mod, real_agents
     root = make(tmp_path, config=cfg())
     conf = json.loads((root / "config.json").read_text(encoding="utf-8"))
     conf["settings"]["agents"] = "real"
@@ -116,7 +116,7 @@ def test_a_real_run_opens_a_visible_window_unless_the_setting_is_turned_off(tmp_
             super().__init__()
             seen.append(headless)
     monkeypatch.setattr(real_agents, "RealResearchers", Fake)
-    from research_team import workspace
+    from discovery_team import workspace
     monkeypatch.setenv(workspace.ENV, str(tmp_path))
     cli._runner(root.name)
     assert seen == [False]  # the shipped settings: a visible window
@@ -149,7 +149,7 @@ def test_what_was_seen_in_the_product_itself_is_worked_out_from_the_saved_pages(
 
 
 def test_a_check_with_no_picture_fails(tmp_path, monkeypatch):
-    from research_team.browser import BrowserSession
+    from discovery_team.browser import BrowserSession
     original = BrowserSession._capture
 
     async def no_picture(self, *a, **k):
@@ -164,7 +164,7 @@ def test_a_check_with_no_picture_fails(tmp_path, monkeypatch):
 
 
 def test_a_check_in_a_headless_window_fails(tmp_path, monkeypatch):
-    from research_team.browser import BrowserSession
+    from discovery_team.browser import BrowserSession
     original = BrowserSession.__init__
 
     def forced_headless(self, *a, **k):
@@ -180,7 +180,7 @@ def test_a_check_in_a_headless_window_fails(tmp_path, monkeypatch):
 
 # ---- Chrome's own protection must stay on ----------------------------------------------------------------------------
 def test_a_check_fails_if_chrome_was_started_with_no_sandbox(tmp_path, monkeypatch):
-    from research_team.browser import BrowserSession
+    from discovery_team.browser import BrowserSession
 
     async def started_without_the_sandbox(self, company):
         return r'"C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\x --no-sandbox --disable-extensions'
@@ -192,7 +192,7 @@ def test_a_check_fails_if_chrome_was_started_with_no_sandbox(tmp_path, monkeypat
 
 
 def test_a_check_fails_if_chromes_command_line_cannot_be_read(tmp_path, monkeypatch):
-    from research_team.browser import BrowserSession
+    from discovery_team.browser import BrowserSession
 
     async def unreadable(self, company):
         return ""
@@ -208,7 +208,7 @@ def test_every_place_that_starts_chrome_turns_the_sandbox_on_and_none_turns_it_o
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     seen = 0
-    for path in list((root / "research_team").rglob("*.py")) + list((root / "tests").rglob("*.py")) + list((root / "scripts").rglob("*.py")):
+    for path in list((root / "discovery_team").rglob("*.py")) + list((root / "tests").rglob("*.py")) + list((root / "scripts").rglob("*.py")):
         if path.name == Path(__file__).name:
             continue
         text = path.read_text(encoding="utf-8")

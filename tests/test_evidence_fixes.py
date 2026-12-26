@@ -7,12 +7,12 @@ import time
 
 import pytest
 
-from research_team import real_agents
-from research_team.agents import CallSpec
-from research_team.browser import BrowserSession, visible_text
-from research_team.evidence import Evidence
-from research_team.real_agents import RealResearchers
-from research_team.store import Project
+from discovery_team import real_agents
+from discovery_team.agents import CallSpec
+from discovery_team.browser import BrowserSession, visible_text
+from discovery_team.evidence import Evidence
+from discovery_team.real_agents import RealResearchers
+from discovery_team.store import Project
 from testworld.server import TestWorld
 from tests.helpers import cfg
 
@@ -231,7 +231,7 @@ def test_each_allowed_web_search_is_counted_and_denied_ones_are_not():
 def test_the_number_of_searches_is_written_to_tool_stats(env, monkeypatch):
     """The whole call is run with a stand-in for the AI service (no AI, no money) that makes two searches."""
     from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
-    from research_team import auth
+    from discovery_team import auth
 
     async def fake_query(prompt, options):
         hook = options.hooks["PreToolUse"][0].hooks[0]

@@ -78,7 +78,7 @@ def build(project: Project) -> str:
             open_items.append(f"Trial login for {vendor} is still saved at {root / saved['path']}.")
     state = project.read_json("state.json", {})
     if state.get("status") in ("running", "stopping"):
-        open_items.append("The run did not finish cleanly. Use 'research resume' to carry on.")
+        open_items.append("The run did not finish cleanly. Use 'discovery resume' to carry on.")
 
     def lines(items, empty="None."):
         return [f"- {i}" for i in items] or [empty]

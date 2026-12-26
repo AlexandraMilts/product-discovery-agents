@@ -6,7 +6,7 @@ from claude_agent_sdk import (ClaudeAgentOptions, HookMatcher, ResultMessage, cr
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from research_team import workspace  # results go to your workspace folder, never into the code folder
+from discovery_team import workspace  # results go to your workspace folder, never into the code folder
 OUT = workspace.folder() / "checks" / "smoke-results"; OUT.mkdir(parents=True, exist_ok=True)
 CLI = shutil.which("claude")
 

@@ -3,10 +3,10 @@ import time
 
 import pytest
 
-from research_team import changelog
-from research_team.agents import AgentResult, PracticeAgents
-from research_team.limits import LimitReached
-from research_team.runner import Runner
+from discovery_team import changelog
+from discovery_team.agents import AgentResult, PracticeAgents
+from discovery_team.limits import LimitReached
+from discovery_team.runner import Runner
 from tests.helpers import ask_for_a_card, cfg, drive, handson, make, read, spent, splitting
 
 
@@ -242,7 +242,7 @@ def test_the_same_call_four_times_is_blocked(tmp_path):
 def test_a_stop_request_ends_the_run_safely_and_resume_carries_on(tmp_path):
     root = make(tmp_path)
 
-    def ask_to_stop(spec):  # the owner types 'research stop' in another window during a call
+    def ask_to_stop(spec):  # the owner types 'discovery stop' in another window during a call
         spec.evidence.project.write_text("stop.flag", "x")
         return AgentResult({"companies": ["A"], "new_facts": 1, "candidates": [], "gaps": []}, 0.25)
 
@@ -259,7 +259,7 @@ def test_a_stop_request_ends_the_run_safely_and_resume_carries_on(tmp_path):
 
 
 def test_a_second_runner_on_a_running_project_is_refused(tmp_path):
-    from research_team.store import AlreadyRunning, ProjectLock
+    from discovery_team.store import AlreadyRunning, ProjectLock
     root = make(tmp_path)
     a, b = Runner(root, PracticeAgents()), Runner(root, PracticeAgents())
     with ProjectLock(a.project):
@@ -324,7 +324,7 @@ def reviewing():
 
 
 def test_the_run_pauses_for_the_owner_after_every_stage_and_spends_nothing_while_paused(tmp_path):
-    from research_team.runner import REVIEWS
+    from discovery_team.runner import REVIEWS
     root = make(tmp_path, config=reviewing())
     agents = PracticeAgents()
     runner = Runner(root, agents)

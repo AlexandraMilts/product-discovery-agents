@@ -1,24 +1,24 @@
 # How to use it
 
-Open PowerShell in the code folder. Every command starts with `.\research`.
+Open PowerShell in the code folder. Every command starts with `.\discovery`.
 
 ## 0. Once: choose where your data lives
 
 ```powershell
-.\research workspace set D:\my-research-data
+.\discovery workspace set D:\my-discovery-data
 ```
 
-The folder must be **outside** the code folder. It gets `briefs\`, `projects\` and `checks\`. Everything the tool saves goes there; nothing else is written in the code folder. The choice is remembered in `local.toml`, which git ignores. `.\research workspace show` tells you the current folder.
+The folder must be **outside** the code folder. It gets `briefs\`, `projects\` and `checks\`. Everything the tool saves goes there; nothing else is written in the code folder. The choice is remembered in `local.toml`, which git ignores. `.\discovery workspace show` tells you the current folder.
 
 ## 1. Start a project
 
 Write a brief (see `examples\` for one) and start from it:
 
 ```powershell
-.\research new my-test --brief D:\my-research-data\briefs\my-brief.md
+.\discovery new my-test --brief D:\my-discovery-data\briefs\my-brief.md
 ```
 
-The whole file is used as the brief, exactly as written. Or give just a question: `.\research new my-test "Is there room for a new tool in this market?"` with optional `--decision "..."`, `--scope "..."`, `--competes`, `--day-rate "800 EUR"`.
+The whole file is used as the brief, exactly as written. Or give just a question: `.\discovery new my-test "Is there room for a new tool in this market?"` with optional `--decision "..."`, `--scope "..."`, `--competes`, `--day-rate "800 EUR"`.
 
 `--budget 25` sets the money cap in USD. A new project gets the default from `config.toml` unless you set it. Add `--real` to use the real researchers; they spend real money. Without `--real` the run uses free practice agents (their "cost" is pretend).
 
@@ -27,22 +27,22 @@ Names use small letters, numbers and dashes.
 ## 2. Run it
 
 ```powershell
-.\research run my-test
+.\discovery run my-test
 ```
 
 It runs until it needs you, hits a limit, or finishes, then shows its status.
 
 ## 3. Answer what waits for you
 
-`.\research status my-test` lists what waits for you, each with a number.
+`.\discovery status my-test` lists what waits for you, each with a number.
 
 ```powershell
-.\research answer my-test 0 yes          # a yes/no question
-.\research answer my-test 0 approve      # after you have read a stage's work
-.\research answer my-test 0 end          # end the project
+.\discovery answer my-test 0 yes          # a yes/no question
+.\discovery answer my-test 0 approve      # after you have read a stage's work
+.\discovery answer my-test 0 end          # end the project
 ```
 
-At the three **report stops**, read the reports in `projects\my-test\reports\` and answer `approve`, `send_back "your comment"` (once per report), or `end`. Then `.\research run my-test` again.
+At the three **report stops**, read the reports in `projects\my-test\reports\` and answer `approve`, `send_back "your comment"` (once per report), or `end`. Then `.\discovery run my-test` again.
 
 ## 4. Other commands
 
@@ -69,7 +69,7 @@ If a run stops at a limit, `status` says what is missing and why. Nothing is ret
 **API key.** Real runs use your own Anthropic API key. Save it once, in your own terminal, never in chat or a file:
 
 ```powershell
-.\research key set
+.\discovery key set
 ```
 
 **Visible browser.** Real runs open a visible Chrome window with a new private profile inside the project folder, never your own profile. `visible_browser = false` in `config.toml` hides it.
@@ -77,7 +77,7 @@ If a run stops at a limit, `status` says what is missing and why. Nothing is ret
 **Free check first.** No paid call starts unless this has passed in the last 60 minutes (`browser_check_minutes`); `run` does it for you when it is stale:
 
 ```powershell
-.\research check-browser
+.\discovery check-browser
 ```
 
 **What the researchers can do:** read a page as it is now (text and a picture, without reloading), click buttons and tabs from a list they are given, type in search boxes, choose from lists, scroll, click through product tours (also inside frames), open demo, tour and trial pages, and use web search (researchers only). A page's own background requests work.
@@ -92,7 +92,7 @@ If a run stops at a limit, `status` says what is missing and why. Nothing is ret
 Nothing here can touch a real service until you turn on `hands_on_enabled` in `config.toml` **and** answer an approval card.
 
 1. After the competitor and customer passes, the researcher may ask for access it needs. Each ask is a **card** showing the company, the exact fields and values, persona or not, the vendor's terms, trial length and what happens at the end.
-2. Answer each card: `.\research answer NAME ITEM yes` (or `no`). A card whose terms ban it needs `override`.
+2. Answer each card: `.\discovery answer NAME ITEM yes` (or `no`). A card whose terms ban it needs `override`.
 3. Only approved vendors get a hands-on test. The tester can sign up, read that vendor's confirmation email and open its link, each once. Inside an approved trial it can also click, type made-up text, choose and scroll, on the approved domains only.
 4. Sending an email needs its own card with the exact text. A persona never writes to a person.
 5. Your details are filled in by the tool, only on an identity card you approved. A persona is an invented name with your separate inbox (`mail_address` in `config.toml`).

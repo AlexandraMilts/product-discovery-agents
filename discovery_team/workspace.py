@@ -1,8 +1,8 @@
 """Where your data lives: a folder OUTSIDE the code folder.
 
 Briefs, projects and checks are read from and saved there, and nothing else is written into the code folder.
-The folder is named in a small local file (local.toml, ignored by git) or, for tests, in the RESEARCH_WORKSPACE variable.
-Set it once:  research workspace set <folder>
+The folder is named in a small local file (local.toml, ignored by git) or, for tests, in the DISCOVERY_WORKSPACE variable.
+Set it once:  discovery workspace set <folder>
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from .config import ROOT
 
 LOCAL_FILE = ROOT / "local.toml"
-ENV = "RESEARCH_WORKSPACE"
+ENV = "DISCOVERY_WORKSPACE"
 SUBFOLDERS = ("briefs", "projects", "checks")
 
 
@@ -40,17 +40,17 @@ def configured(local_file: Path | None = None) -> str:
         try:
             return str(tomllib.loads(path.read_text(encoding="utf-8")).get("workspace", "") or "")
         except (tomllib.TOMLDecodeError, OSError) as error:
-            raise WorkspaceError(f"local.toml could not be read ({error}). Set the folder again: research workspace set <folder>")
+            raise WorkspaceError(f"local.toml could not be read ({error}). Set the folder again: discovery workspace set <folder>")
     return ""
 
 
 def folder(local_file: Path | None = None) -> Path:
     raw = configured(local_file)
     if not raw:
-        raise WorkspaceError("No workspace folder is set. Choose a folder OUTSIDE the code folder and run:  research workspace set <folder>")
+        raise WorkspaceError("No workspace folder is set. Choose a folder OUTSIDE the code folder and run:  discovery workspace set <folder>")
     path = check_outside(Path(raw))
     if not path.is_dir():
-        raise WorkspaceError(f"The workspace folder {path} does not exist. Create it, or set it again: research workspace set <folder>")
+        raise WorkspaceError(f"The workspace folder {path} does not exist. Create it, or set it again: discovery workspace set <folder>")
     return path
 
 
@@ -61,6 +61,6 @@ def set_folder(raw: str, local_file: Path | None = None) -> Path:
     for name in SUBFOLDERS:
         (path / name).mkdir(exist_ok=True)
     target = Path(local_file) if local_file else LOCAL_FILE
-    target.write_text("# Local setting. Ignored by git. Set it with: research workspace set <folder>\n"
+    target.write_text("# Local setting. Ignored by git. Set it with: discovery workspace set <folder>\n"
                       f"workspace = '{path}'\n", encoding="utf-8")
     return path

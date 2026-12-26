@@ -6,12 +6,12 @@ import time
 
 import pytest
 
-from research_team import guard
-from research_team.browser import BrowserSession
-from research_team.evidence import Evidence
-from research_team.guard import Refused
-from research_team.limits import Counters, LimitReached
-from research_team.store import Project
+from discovery_team import guard
+from discovery_team.browser import BrowserSession
+from discovery_team.evidence import Evidence
+from discovery_team.guard import Refused
+from discovery_team.limits import Counters, LimitReached
+from discovery_team.store import Project
 from testworld.server import HIDDEN, TestWorld
 from tests.helpers import cfg
 
@@ -234,7 +234,7 @@ def test_nothing_is_left_after_the_windows_close_and_the_log_says_so(env):
     opens = [j["id"] for j in env.project.read_jsonl("changes.jsonl") if j["what"] == "window_opened"]
     closes = [j["id"] for j in env.project.read_jsonl("changes.jsonl") if j["what"] == "window_closed"]
     assert sorted(set(opens)) == sorted(set(closes))
-    from research_team import changelog
+    from discovery_team import changelog
     assert "NOT CLOSED" not in changelog.build(env.project)
 
 
@@ -243,7 +243,7 @@ def test_the_owners_own_chrome_profile_is_never_used(env):
     real = os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\User Data")
     for ctx in env.session.contexts.values():
         pass
-    source = open("research_team/browser.py", encoding="utf-8").read()
+    source = open("discovery_team/browser.py", encoding="utf-8").read()
     assert "launch_persistent_context(\n            str(profile)" in source and "User Data" not in source
     assert str(env.root) in str(env.project.path("browser_profile")) and real not in str(env.project.path("browser_profile"))
 

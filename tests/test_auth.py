@@ -1,10 +1,10 @@
 """Free tests of the API-key handling. The 'key' here is a made-up string. Nothing is billed anywhere."""
 import pytest
 
-from research_team import auth
-from research_team.agents import PracticeAgents
-from research_team.runner import Runner
-from research_team.vault import MemoryBackend
+from discovery_team import auth
+from discovery_team.agents import PracticeAgents
+from discovery_team.runner import Runner
+from discovery_team.vault import MemoryBackend
 from tests.helpers import cfg, drive, make, read, spent
 
 FAKE = "sk-ant-" + "Zq9-" * 12
@@ -46,7 +46,7 @@ def test_something_that_is_not_a_key_is_refused_and_nothing_is_saved(store, bad)
 
 
 def test_no_saved_key_means_no_call_and_the_message_says_how_to_fix_it(store):
-    with pytest.raises(auth.AuthProblem, match="research key set"):
+    with pytest.raises(auth.AuthProblem, match="discovery key set"):
         auth.sdk_env({"settings": {"auth": "api_key"}})
     assert auth.sdk_env({"settings": {"auth": "account"}}) == {}
 
@@ -63,14 +63,14 @@ def test_a_call_that_did_not_use_our_key_is_stopped_and_the_message_never_contai
 
 
 def test_the_shipped_settings_ask_for_the_api_key():
-    from research_team import config
+    from discovery_team import config
     assert config.load()["settings"]["auth"] == "api_key"
 
 
 def test_a_real_run_without_a_key_stops_before_any_money_is_set_aside(tmp_path, store):
     root = make(tmp_path, config=cfg())
     status, _ = drive(root, KeyedPractice())
-    assert status == "stopped_limit" and "research key set" in read(root, "state.json")["stop_reason"]
+    assert status == "stopped_limit" and "discovery key set" in read(root, "state.json")["stop_reason"]
     assert spent(root) == 0 and read(root, "budget.json")["calls"] == []
 
 

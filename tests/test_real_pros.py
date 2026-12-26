@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from research_team import real_pros
-from research_team.agents import CallSpec
-from research_team.evidence import Evidence
-from research_team.real_pros import NO_SESSION_FILES, ProRunner, check_feedback, check_problems, fact_lines, solid
-from research_team.store import Project
+from discovery_team import real_pros
+from discovery_team.agents import CallSpec
+from discovery_team.evidence import Evidence
+from discovery_team.real_pros import NO_SESSION_FILES, ProRunner, check_feedback, check_problems, fact_lines, solid
+from discovery_team.store import Project
 from tests.helpers import cfg
 
 PAGES = {

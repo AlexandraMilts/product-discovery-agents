@@ -2,12 +2,12 @@
 import json, shutil, sys, threading
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
-from research_team import config as C, workspace
-from research_team.agents import CallSpec
-from research_team.evidence import Evidence
-from research_team.limits import Counters
-from research_team.real_agents import RealResearchers
-from research_team.store import Project
+from discovery_team import config as C, workspace
+from discovery_team.agents import CallSpec
+from discovery_team.evidence import Evidence
+from discovery_team.limits import Counters
+from discovery_team.real_agents import RealResearchers
+from discovery_team.store import Project
 from testworld.server import TestWorld
 
 role = sys.argv[1] if len(sys.argv) > 1 else "competitor_researcher"

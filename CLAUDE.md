@@ -2,7 +2,7 @@
 
 ## Keep the project general and the owner's data private
 - The agent must work for **any product or industry**. No company, industry or personal names in code, tests, settings, docs or commit messages. Tests use invented names.
-- **All project data lives in the workspace folder**, outside the code folder (set with `research workspace set <folder>`, remembered in the git-ignored `local.toml`). Briefs, projects, checks, logs and notes go there. Never write data into the code folder.
+- **All project data lives in the workspace folder**, outside the code folder (set with `discovery workspace set <folder>`, remembered in the git-ignored `local.toml`). Briefs, projects, checks, logs and notes go there. Never write data into the code folder.
 - The owner's list of private words lives in the workspace folder (`private_words.txt`), never in the repository. Never print a private word or a secret; say the file, the line and the kind.
 
 ## Git

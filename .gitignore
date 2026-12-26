@@ -6,7 +6,7 @@ __pycache__/
 *.tmp
 *.tmp~
 
-# Research output and checks: never committed
+# Project output and checks: never committed
 projects/
 checks/
 evals/tmp/

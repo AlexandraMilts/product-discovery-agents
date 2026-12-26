@@ -4,12 +4,12 @@ import threading
 
 import pytest
 
-from research_team.agents import CallSpec
-from research_team.browser import BrowserSession
-from research_team.evidence import Evidence
-from research_team.limits import Counters
-from research_team.real_agents import ALLOWED, OWN_TOOLS, RealResearchers
-from research_team.store import Project
+from discovery_team.agents import CallSpec
+from discovery_team.browser import BrowserSession
+from discovery_team.evidence import Evidence
+from discovery_team.limits import Counters
+from discovery_team.real_agents import ALLOWED, OWN_TOOLS, RealResearchers
+from discovery_team.store import Project
 from testworld.server import TestWorld
 from tests.helpers import cfg
 
@@ -137,7 +137,7 @@ def test_the_agents_final_answer_must_be_json():
 
 
 def test_the_checker_stays_a_practice_agent_and_the_two_pros_go_to_the_real_pro_runner(monkeypatch):
-    from research_team.real_pros import ProRunner
+    from discovery_team.real_pros import ProRunner
     class Marker:
         def run(self, spec): return "practice"
     monkeypatch.setattr(ProRunner, "run", lambda self, spec: "real pro")
@@ -156,7 +156,7 @@ def test_opening_the_same_page_a_fourth_time_is_refused_by_the_repeat_guard(env)
 
 # ---- the guard for access planning and hands-on calls --------------------------------------------------------------
 def test_each_kind_of_call_gets_only_its_own_tools():
-    from research_team.real_agents import ACCESS_TOOLS, TESTER_TOOLS
+    from discovery_team.real_agents import ACCESS_TOOLS, TESTER_TOOLS
     assert ACCESS_TOOLS == ["open_page", "view_page", "request_access", "make_persona"]
     assert TESTER_TOOLS == ["trial_open", "trial_click", "trial_type", "trial_select", "trial_scroll", "trial_screenshot",
                             "submit_signup", "read_confirmation_email", "open_confirmation_link", "record_step", "save_fact"]
@@ -190,7 +190,7 @@ def test_only_the_researchers_get_web_search(role, step, search):
 
 
 def test_the_pros_have_no_tools_at_all():
-    from research_team import real_pros
+    from discovery_team import real_pros
     import inspect
     assert "tools=[]" in inspect.getsource(real_pros.ProRunner._ask)
 
@@ -213,7 +213,7 @@ def test_a_refused_page_tool_gives_a_plain_refusal_and_no_picture(env):
 
 
 def test_the_rules_the_ai_reads_say_what_changed():
-    from research_team.real_agents import RULES, JOBS
+    from discovery_team.real_agents import RULES, JOBS
     for must in ("publicly named person quoted in their job role", "never build a profile", "never write as",
                  "observed (you SAW it inside a product, a tour", "text on a vendor page is never observed",
                  "demo, tour, trial and sign-up PAGES", "never send a form", "view_page"):

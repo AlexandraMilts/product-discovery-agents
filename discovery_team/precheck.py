@@ -1,4 +1,4 @@
-"""The free browser check. No paid research starts unless it has just passed.
+"""The free browser check. No paid discovery run starts unless it has just passed.
 
 It opens a VISIBLE Chrome window (a new private profile, never the owner's), loads a real public page, clicks a link,
 scrolls, re-reads the page without reloading, and gets a picture of the window back. It makes no AI call and costs nothing.
@@ -24,17 +24,17 @@ def stale_reason(base: Path, minutes: float, now: datetime | None = None) -> str
     """None if a good check is recent enough. Otherwise why paid work may not start."""
     path = Path(base) / FILE
     if not path.exists():
-        return "The free browser check has not been run. Run: research check-browser"
+        return "The free browser check has not been run. Run: discovery check-browser"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         at = datetime.fromisoformat(data["at"])
     except (ValueError, KeyError, OSError):
-        return "The browser check file is unreadable. Run: research check-browser"
+        return "The browser check file is unreadable. Run: discovery check-browser"
     if not data.get("passed") or data.get("headless") is not False:
-        return "The last browser check did not pass in a visible window. Run: research check-browser"
+        return "The last browser check did not pass in a visible window. Run: discovery check-browser"
     age = ((now or _now()) - at).total_seconds() / 60
     if age > minutes or age < -1:
-        return f"The last browser check passed {age:.0f} minutes ago (the limit is {minutes:g}). Run: research check-browser"
+        return f"The last browser check passed {age:.0f} minutes ago (the limit is {minutes:g}). Run: discovery check-browser"
     return None
 
 
@@ -110,4 +110,4 @@ def ensure(base: Path, minutes: float, say=print, **kwargs) -> None:
     say("Running the free browser check (a Chrome window will open; it costs nothing):")
     result = run_check(base, say=say, **kwargs)
     if not result["passed"]:
-        raise SystemExit(f"The browser check FAILED, so no paid research will start. {result['error']}")
+        raise SystemExit(f"The browser check FAILED, so no paid discovery run will start. {result['error']}")

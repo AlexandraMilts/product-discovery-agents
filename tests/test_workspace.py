@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from research_team import cli, workspace
-from research_team.config import ROOT
+from discovery_team import cli, workspace
+from discovery_team.config import ROOT
 
 BRIEF = "# Brief: a test\n\n**Question:** Which scheduling tools do pottery studios use?\n\n## Questions\n- Q1. What do they cost?\n"
 
@@ -25,7 +25,7 @@ def code_folder_files():
 
 def test_with_nothing_set_it_says_what_to_do(tmp_path, monkeypatch):
     monkeypatch.delenv(workspace.ENV, raising=False)
-    with pytest.raises(workspace.WorkspaceError, match="research workspace set"):
+    with pytest.raises(workspace.WorkspaceError, match="discovery workspace set"):
         workspace.folder(local_file=tmp_path / "none.toml")
 
 
@@ -91,7 +91,7 @@ def test_workspace_set_and_show_commands(tmp_path, monkeypatch, capsys):
     assert "outside the code folder" in capsys.readouterr().out
 
 
-# ---- research new --brief ---------------------------------------------------------------------------------------------
+# ---- discovery new --brief ---------------------------------------------------------------------------------------------
 def test_the_brief_file_is_used_whole_from_the_start_and_survives_the_brief_step(ws, tmp_path):
     file = tmp_path / "my-brief.md"
     file.write_text(BRIEF, encoding="utf-8")

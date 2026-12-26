@@ -2,10 +2,10 @@ from datetime import timedelta
 
 import pytest
 
-from research_team.approvals import Approvals, Card, CardRefused, NotApproved
-from research_team.evidence import Evidence, Rejected
-from research_team.limits import Counters, LimitReached
-from research_team.store import Project
+from discovery_team.approvals import Approvals, Card, CardRefused, NotApproved
+from discovery_team.evidence import Evidence, Rejected
+from discovery_team.limits import Counters, LimitReached
+from discovery_team.store import Project
 from tests.helpers import cfg
 
 PAGE = "Pro plan: 12 dollars a month, billed yearly.  Free plan: 3 projects."

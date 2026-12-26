@@ -1,6 +1,6 @@
 """The owner's personal Anthropic API key.
 
-The key lives only in the Windows keychain. It is typed at a hidden prompt (`research key set`), never passed through chat, a file,
+The key lives only in the Windows keychain. It is typed at a hidden prompt (`discovery key set`), never passed through chat, a file,
 a log or a command line. It is handed to each agent call as an environment variable of that one call only.
 Without a key the run refuses to start a real call: it never falls back to a Claude sign-in that someone else pays for."""
 from __future__ import annotations
@@ -55,7 +55,7 @@ def sdk_env(config: dict, store=None) -> dict:
         return {}
     value = (store or backend()).get(SERVICE, NAME)
     if not value:
-        raise AuthProblem("No API key is saved. Run `.\\research key set` in your own terminal and paste it at the hidden prompt. "
+        raise AuthProblem("No API key is saved. Run `.\\discovery key set` in your own terminal and paste it at the hidden prompt. "
                           "Nothing was started and nothing was spent.")
     return {"ANTHROPIC_API_KEY": value}
 

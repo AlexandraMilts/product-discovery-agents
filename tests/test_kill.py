@@ -3,9 +3,9 @@ import os
 
 import pytest
 
-from research_team import changelog
-from research_team.agents import PracticeAgents
-from research_team.runner import Runner
+from discovery_team import changelog
+from discovery_team.agents import PracticeAgents
+from discovery_team.runner import Runner
 from tests.helpers import Fault, ask_for_a_card, counters, drive, handson, make, read, shipped, spent
 
 

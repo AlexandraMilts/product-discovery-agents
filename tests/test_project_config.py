@@ -3,11 +3,11 @@ import json
 
 import pytest
 
-from research_team import cli, config as config_mod, real_agents, real_pros, workspace
-from research_team.agents import CallSpec
-from research_team.evidence import Evidence
-from research_team.real_agents import RealResearchers
-from research_team.store import Project
+from discovery_team import cli, config as config_mod, real_agents, real_pros, workspace
+from discovery_team.agents import CallSpec
+from discovery_team.evidence import Evidence
+from discovery_team.real_agents import RealResearchers
+from discovery_team.store import Project
 
 
 @pytest.fixture()
@@ -54,7 +54,7 @@ def test_a_project_reads_its_own_saved_config_not_the_main_file(ws):
 def test_the_researchers_job_text_uses_the_projects_number_of_companies(ws, monkeypatch):
     """The real call is run with a stand-in for the AI service. It must read companies_max and the searches from the project."""
     from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
-    from research_team import auth
+    from discovery_team import auth
     cli.main(["new", "mine", "A question?", "--companies", "2"])
     root = ws / "projects" / "mine"
     mine = saved(ws, "mine")

@@ -5,7 +5,7 @@ from pathlib import Path
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, AssistantMessage, TextBlock, query
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from research_team import workspace  # results go to your workspace folder, never into the code folder
+from discovery_team import workspace  # results go to your workspace folder, never into the code folder
 OUT = workspace.folder() / "checks" / "smoke-results"; OUT.mkdir(parents=True, exist_ok=True)
 CAP = 0.05
 CLI = shutil.which("claude")

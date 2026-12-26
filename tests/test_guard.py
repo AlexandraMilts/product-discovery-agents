@@ -1,7 +1,7 @@
 import pytest
 
-from research_team import guard
-from research_team.guard import Refused
+from discovery_team import guard
+from discovery_team.guard import Refused
 
 
 # ---- addresses -----------------------------------------------------------------

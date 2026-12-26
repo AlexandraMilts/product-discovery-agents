@@ -162,7 +162,7 @@ class Runner:
     def _limit_text(self, error) -> str:
         step = STEPS[self.state["step"]] if self.state["step"] < len(STEPS) else "end"
         return (f"Stopped at step '{step}': {error}. Missing because of this: the rest of that step and "
-                f"every step after it. Nothing was retried. Only you can allow more (research allow-more).")
+                f"every step after it. Nothing was retried. Only you can allow more (discovery allow-more).")
 
     def _set(self, **changes) -> None:
         self.state.update(changes)

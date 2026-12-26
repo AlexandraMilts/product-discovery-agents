@@ -6,15 +6,15 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from research_team import mail
-from research_team.approvals import Approvals, Card, CardRefused, NotApproved
-from research_team.evidence import Evidence
-from research_team.guard import Refused
-from research_team.limits import Counters
-from research_team.logins import TrialLogins
-from research_team.store import Project
-from research_team.trial import TrialMode
-from research_team.vault import Leak, MemoryBackend, Vault
+from discovery_team import mail
+from discovery_team.approvals import Approvals, Card, CardRefused, NotApproved
+from discovery_team.evidence import Evidence
+from discovery_team.guard import Refused
+from discovery_team.limits import Counters
+from discovery_team.logins import TrialLogins
+from discovery_team.store import Project
+from discovery_team.trial import TrialMode
+from discovery_team.vault import Leak, MemoryBackend, Vault
 from testworld.inbox import FakeInbox, FakeInboxSender
 from testworld.server import HIDDEN, TestWorld
 from tests.helpers import cfg
@@ -364,8 +364,8 @@ def test_with_no_sending_set_up_nothing_is_spent(rig):
 
 # ---- clean-up ---------------------------------------------------------------------------------------------------
 def test_closing_deletes_the_window_keeps_one_login_file_and_close_down_deletes_it(shared, tmp_path):
-    from research_team.agents import PracticeAgents
-    from research_team.runner import Runner
+    from discovery_team.agents import PracticeAgents
+    from discovery_team.runner import Runner
     from tests.helpers import make
     root = make(tmp_path)
     rig = Rig(shared, tmp_path, root=root)
@@ -388,7 +388,7 @@ def test_closing_deletes_the_window_keeps_one_login_file_and_close_down_deletes_
 
 def test_a_tampered_card_with_a_payment_field_is_still_refused_by_the_tool(rig):
     """The card rules refuse payment fields first. This proves the tool refuses them too, if a card ever slipped through."""
-    from research_team.approvals import card_hash
+    from discovery_team.approvals import card_hash
     persona = rig.trial.persona("Brightloaf")
     card = rig.card(fields={"email": persona["email"], "card_number": "4242 4242 4242 4242"}).model_dump()
     rig.project.append_jsonl("approvals.jsonl", {"event": "card", "id": "A001", "card": card, "hash": card_hash(card),
