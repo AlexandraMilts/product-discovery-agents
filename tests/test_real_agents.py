@@ -49,8 +49,8 @@ def call(env, name, **args):
     return out["content"][0]["text"]
 
 
-def test_the_agent_gets_exactly_our_eight_tools_plus_search():
-    assert OWN_TOOLS == ["open_page", "view_page", "type_text", "click", "select_option", "scroll", "reject_cookies", "save_fact"]
+def test_the_agent_gets_exactly_our_nine_tools_plus_search():
+    assert OWN_TOOLS == ["open_page", "view_page", "type_text", "click", "select_option", "scroll", "reject_cookies", "close_popup", "save_fact"]
     assert ALLOWED == [f"mcp__r__{t}" for t in OWN_TOOLS] + ["WebSearch"]
     assert not any(bad in " ".join(ALLOWED) for bad in ("Bash", "Read", "Write", "Edit", "WebFetch", "Task"))
 

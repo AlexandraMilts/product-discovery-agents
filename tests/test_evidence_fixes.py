@@ -279,3 +279,78 @@ def test_a_label_the_agent_gave_is_not_trusted_on_the_studied_companys_own_site(
 def test_without_a_label_an_unlisted_page_is_still_refused_for_the_customer_researcher(env, customer):
     page = env.loop.run(customer.open_page("Cust11", env.world.other_origin + "/boards/thread-1"))
     assert not page.ok and "review site, forum or app store" in page.blocked
+
+
+# ---- pop-ups: close one safely, and text under one is not 'observed' ------------------------------------------------------
+def tour_with_popup(env, company, mode):
+    opened(env, f"/popup-tour?mode={mode}", company=company)
+    for _ in range(3):
+        last = env.loop.run(env.session.click(company, "#nx"))
+    return last
+
+
+def nothing_was_sent(env):
+    return not any(p == "/subscribe" for p, _ in env.world.posts) and not any(h[2] == "/subscribe" for h in env.world.hits)
+
+
+def test_text_under_a_popup_is_not_counted_as_seen_in_a_tour(env):
+    last = tour_with_popup(env, "Pop1", "x")
+    assert last.source_type == "product_demo"
+    saved = env.evidence._snapshot_text(last.snapshot_id)[0]
+    assert "ABOVE-the-popup line" in saved and "COVERED-by-the-popup line" not in saved
+    with pytest.raises(Exception, match="not in the saved copy"):
+        env.evidence.save_fact(kind="observed", statement="The tour shows a line.", subject="Pop1", snapshot=last.snapshot_id,
+                               excerpt="COVERED-by-the-popup line", agent="t", pass_no=1, published="2026-12-26")
+
+
+def test_close_popup_clicks_the_close_button_and_the_covered_text_then_counts(env):
+    tour_with_popup(env, "Pop2", "x")
+    page = env.loop.run(env.session.close_popup("Pop2"))
+    assert page.ok and "Closed a pop-up with its 'Close' button" in page.note
+    saved = env.evidence._snapshot_text(page.snapshot_id)[0]
+    assert "COVERED-by-the-popup line" in saved and "POPUP-offer" not in saved
+    assert nothing_was_sent(env)
+
+
+def test_close_popup_presses_escape_when_there_is_no_close_button(env):
+    tour_with_popup(env, "Pop3", "escape")
+    page = env.loop.run(env.session.close_popup("Pop3"))
+    assert "Pressed Escape" in page.note and "POPUP-offer" not in page.text and "COVERED-by-the-popup line" in page.text
+    assert nothing_was_sent(env)
+
+
+def test_close_popup_closes_a_floating_frame_with_its_close_button(env):
+    tour_with_popup(env, "Pop4", "frame")
+    page = env.loop.run(env.session.close_popup("Pop4"))
+    assert "Closed a pop-up with its 'Close' button" in page.note and "FRAME-offer" not in page.text
+    assert nothing_was_sent(env)
+
+
+def test_a_popup_that_cannot_be_closed_safely_is_left_alone_and_nothing_is_filled_in_or_sent(env):
+    tour_with_popup(env, "Pop5", "stuck")
+    page = env.loop.run(env.session.close_popup("Pop5"))
+    win = window(env, "Pop5")
+    assert "Pressed Escape" in page.note and "may still be covering" in page.note      # tried the safe key, then said so
+    assert env.loop.run(win.input_value("#em")) == "" and nothing_was_sent(env)         # the email box is empty; nothing was sent
+    assert "COVERED-by-the-popup line" not in env.evidence._snapshot_text(page.snapshot_id)[0]
+
+
+def test_without_a_popup_nothing_is_pressed_or_clicked(env):
+    opened(env, "/docs", company="Pop6")
+    page = env.loop.run(env.session.close_popup("Pop6"))
+    assert page.ok and "No pop-up was found" in page.note
+
+
+def test_a_close_button_inside_a_form_or_a_link_that_leaves_the_page_is_never_used(env):
+    opened(env, "/docs", company="Pop7")
+    win = window(env, "Pop7")
+    env.loop.run(win.evaluate("""() => { document.body.insertAdjacentHTML('beforeend',
+      "<div style='position:fixed;left:0;right:0;bottom:0;height:60%;background:#fff;z-index:99'>"
+      + "<form action='/subscribe' method='post'><button type='submit' aria-label='Close'>Close</button></form>"
+      + "<a href='/subscribe' aria-label='Close'>Close</a></div>"); }"""))
+    page = env.loop.run(env.session.close_popup("Pop7"))
+    assert "Pressed Escape" in page.note and nothing_was_sent(env)
+
+
+def test_the_close_popup_tool_is_handed_to_the_researchers():
+    assert "close_popup" in real_agents.OWN_TOOLS and "mcp__r__close_popup" in real_agents.ALLOWED

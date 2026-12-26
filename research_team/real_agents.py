@@ -24,7 +24,7 @@ from .limits import LimitReached
 from .real_pros import NO_SESSION_FILES, ProRunner
 
 SERVER = "r"
-OWN_TOOLS = ["open_page", "view_page", "type_text", "click", "select_option", "scroll", "reject_cookies", "save_fact"]
+OWN_TOOLS = ["open_page", "view_page", "type_text", "click", "select_option", "scroll", "reject_cookies", "close_popup", "save_fact"]
 ALLOWED = [f"mcp__{SERVER}__{t}" for t in OWN_TOOLS] + ["WebSearch"]
 SEARCH_KEYS = ("competitor_scout", "competitor_company", "competitor_researcher", "customer_researcher")  # only these may search
 ACCESS_TOOLS = ["open_page", "view_page", "request_access", "make_persona"]                      # the competitor researcher, planning access
@@ -40,6 +40,7 @@ RULES = """HARD RULES (they are also enforced in code; breaking them only wastes
 - You see a real browser window. Every page tool returns the page text as it is NOW and a small picture of the window.
   open_page loads an address. view_page re-reads the current page without reloading. click, type_text, select_option and
   scroll act on the current page and return what it looks like afterwards. Use frame (a CSS selector of an iframe) for a tour in a frame.
+  If a pop-up covers the page, call close_popup. Text under a pop-up is not counted as seen.
 - You may open demo, tour, trial and sign-up PAGES and click through a product tour that needs no form. You never send a form,
   create an account, sign in, pay or download. If something needs that, list it in "gaps" and say how it could be filled.
 - Use web search only to find page addresses. Then open the page with open_page and save facts from the opened copy.
@@ -219,6 +220,12 @@ class RealResearchers:
         async def reject_cookies(args):
             return await guarded(session.reject_cookies(company(args)))
 
+        @tool("close_popup", "Close a pop-up that covers the page: it clicks a button named Close, X or No thanks, or presses Escape. "
+                             "It never fills in or sends anything in the pop-up. Returns the page afterwards.",
+              schema({"company": "string"}, ["company"]))
+        async def close_popup(args):
+            return await seen(session.close_popup(company(args)))
+
         @tool("save_fact", "Save ONE sourced fact. Rejected with a reason if the excerpt is not in the saved page.",
               {"kind": str, "statement": str, "subject": str, "snapshot": str, "excerpt": str, "published": str})
         async def save_fact(args):
@@ -234,7 +241,7 @@ class RealResearchers:
             state["facts"].append(fact_id)
             return _text(f"Saved as {fact_id}.")
 
-        return [open_page, view_page, type_text, click, select_option, scroll, reject_cookies, save_fact]
+        return [open_page, view_page, type_text, click, select_option, scroll, reject_cookies, close_popup, save_fact]
 
     def _extra_tools(self, spec: CallSpec, state: dict, trial, approvals, vault):
         """Access planning and hands-on tools. They only exist in the calls that are allowed to have them."""

@@ -24,6 +24,21 @@ def nav() -> str:
             "<a href='/signup'>Sign up</a> <a href='/search'>Search</a></nav>")
 
 
+def popup_page(mode: str) -> bytes:
+    box = "position:fixed;left:0;right:0;bottom:0;height:60%;z-index:1000;background:#fff;border-top:2px solid #333"
+    if mode == "frame":
+        pop = "<iframe id='pf' src='/popup-inner' style='position:fixed;left:0;right:0;bottom:0;height:60%;width:100%;z-index:1000;border:0;background:#fff'></iframe>"
+    else:
+        close = "<button type='button' id='x' aria-label='Close' onclick=\"document.getElementById('pop').remove()\">X</button>" if mode == "x" else ""
+        pop = (f"<div id='pop' style='{box}'><p>POPUP-offer text</p>{close}<form action='/subscribe' method='post'>"
+               "<input id='em' name='email' placeholder='Work email'><button type='submit'>Subscribe</button></form></div>")
+    return page("Popup tour", "<h1>Product tour</h1><div id='step'>Step 1: ABOVE-the-popup line</div>"
+        "<button type='button' id='nx' onclick=\"var n=(+this.dataset.n||1)+1;this.dataset.n=n;document.getElementById('step').innerText='Step '+n+': ABOVE-the-popup line'\">Next</button>"
+        "<p style='margin-top:330px'>COVERED-by-the-popup line</p>" + pop +
+        ("<script>document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('pop').remove(); });</script>"
+         if mode == "escape" else ""))
+
+
 # path -> (status, headers, body). Functions get (query, server) and return the same.
 def routes(server: "TestWorld") -> dict:
     stale = "Last updated: March 2019. The Starter plan costs 9 dollars a month."
@@ -166,6 +181,12 @@ def routes(server: "TestWorld") -> dict:
             "".join(f"<p>Reply {i}: same here, it happens every time.</p>" for i in range(1, 60)) +
             "<a id='second' href='/boards/thread-2'>Next thread</a>")),
         "/boards/thread-2": lambda q: (200, {}, page("Thread two", "<p>Thread two: export is very slow.</p>")),
+        # a made-up tour with a pop-up floating over its lower half. mode: x (a Close button), escape (only Escape closes it),
+        # frame (the pop-up is a floating frame with a Close button inside), stuck (nothing in it closes it; it has a form)
+        "/popup-tour": lambda q: (200, {}, popup_page(q.get("mode", ["x"])[0])),
+        "/popup-inner": lambda q: (200, {}, page("Pop-up frame", "<p>FRAME-offer text</p><input id='em' name='email' placeholder='Work email'>"
+            "<button type='button' aria-label='Close' onclick=\"parent.document.getElementById('pf').remove()\">&times;</button>")),
+        "/subscribe": lambda q: (200, {}, page("Subscribed", "<p>Subscribed.</p>")),
         "/robots.txt": lambda q: (200, {"Content-Type": "text/plain"}, b"User-agent: *\nDisallow: /private\nDisallow: /signup\n"),
         "/private": lambda q: (200, {}, page("Private", "<p>Robots say do not read this.</p>")),
     }

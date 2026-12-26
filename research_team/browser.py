@@ -86,6 +86,39 @@ CLICKABLES = """() => {
   }
   return out;
 }"""
+# Pop-ups: find a safe way to close one. Only a button that is NAMED close / X / no thanks, inside something that floats over the page.
+# A button inside a form (other than type=button) or a link that leaves the page is never used: nothing is sent from a pop-up.
+POPUP_CLOSERS = r"""(wholeFrame) => {
+  """ + SELECTOR_JS + r"""
+  const info = """ + ELEMENT_INFO + r""";
+  const LABEL = /^\s*(x|×|✕|✖|close|close (dialog|popup|pop-up|window|banner|modal|this)|dismiss|no,? thanks|not now|maybe later)\s*[.!]?\s*$/i;
+  const floating = (el) => { if (wholeFrame) return true;
+    for (let a = el; a; a = a.parentElement) { const cs = getComputedStyle(a);
+      if (cs.position === 'fixed' || cs.position === 'sticky' || a.getAttribute('role') === 'dialog' || a.getAttribute('role') === 'alertdialog'
+          || a.getAttribute('aria-modal') === 'true' || a.tagName === 'DIALOG') return true; }
+    return false; };
+  const out = [];
+  for (const el of Array.from(document.querySelectorAll('button,[role=button],a,[aria-label],[title],[class*=close i],[id*=close i]')).slice(0, 3000)) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) continue;
+    const label = (el.getAttribute('aria-label') || (el.innerText || '').trim() || el.getAttribute('title') || '').trim();
+    if (!LABEL.test(label)) continue;
+    const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+    if (r.width < 4 || r.height < 4 || c.visibility === 'hidden' || c.display === 'none' || c.opacity === '0' || !floating(el)) continue;
+    const href = el.tagName === 'A' ? (el.getAttribute('href') || '') : '';
+    const safe = !(el.closest('form') && !(el.tagName === 'BUTTON' && el.getAttribute('type') === 'button')) && (!href || /^(#|javascript:)/i.test(href));
+    out.push({label: label.slice(0, 40), selector: selectorOf(el), safe: safe,
+              inView: r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth, info: info(el)});
+  }
+  return out;
+}"""
+# Is something floating over the page (a dialog, or a big fixed box or frame)? Header bars are not counted.
+POPUP_PRESENT = """() => Array.from(document.querySelectorAll('*')).slice(0, 4000).some(el => {
+  const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+  if (cs.display === 'none' || cs.visibility === 'hidden' || r.width < 4 || r.height < 4 || parseFloat(cs.opacity) < 0.05) return false;
+  if (el.getAttribute('role') === 'dialog' || el.getAttribute('role') === 'alertdialog' || el.getAttribute('aria-modal') === 'true'
+      || (el.tagName === 'DIALOG' && el.open)) return true;
+  return cs.position === 'fixed' && r.width * r.height >= 15000 && !(r.top <= 2 && r.height <= 120) && el.tagName !== 'BODY' && el.tagName !== 'HTML';
+})"""
 LINKS = """() => Array.from(document.querySelectorAll('a[href]')).slice(0, 60).map(a => ({text: (a.innerText || '').trim().slice(0, 60), href: a.href}))"""
 
 
@@ -159,11 +192,22 @@ VISIBLE_TEXT = """(viewportOnly) => {
       if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') out.push(a.getBoundingClientRect()); }
     return out; };
   const range = document.createRange();
+  let curEl = null;
+  const floating = (n) => { for (let a = n; a; a = up(a)) { const p = getComputedStyle(a).position; if (p === 'fixed' || p === 'sticky') return a; } return null; };
+  const covered = (r) => {            // a pop-up, banner or header floating over this text: it is not visible right now
+    if (!viewportOnly || !curEl) return false;
+    const x = Math.min(Math.max((Math.max(r.left, 0) + Math.min(r.right, W)) / 2, 0), W - 1);
+    const y = Math.min(Math.max((Math.max(r.top, 0) + Math.min(r.bottom, H)) / 2, 0), H - 1);
+    const top = document.elementFromPoint(x, y);
+    if (!top || top === curEl || curEl.contains(top) || top.contains(curEl)) return false;
+    const f = floating(top);
+    return !!f && !f.contains(curEl) && !curEl.contains(f);
+  };
   const shown = (r, clipRects) => {
     if (r.width < 1 || r.height < 1) return false;
     const inside = viewportOnly ? (r.right > 0 && r.left < W && r.bottom > 0 && r.top < H)
                                 : (r.right > 0 && r.left < W && r.bottom + window.scrollY > 0);
-    if (!inside) return false;
+    if (!inside || covered(r)) return false;
     return clipRects.every(c => Math.min(r.right, c.right) - Math.max(r.left, c.left) >= 2 &&
                                  Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) >= 2);
   };
@@ -189,6 +233,7 @@ VISIBLE_TEXT = """(viewportOnly) => {
       if (!el) return;
       if (!node.data.trim()) { if (buf && blockOf(el) === cur) buf += ' '; return; }
       if (chainGone(el) || textHidden(el)) return;
+      curEl = el;
       const text = visibleSlice(node, clips(el));
       if (!text.trim()) return;
       const block = blockOf(el);
@@ -628,6 +673,65 @@ class BrowserSession:
         before = page.url
         await page.mouse.wheel(0, max(-5000, min(5000, int(pixels))))
         return await self._after_action(company, page, key, before, f"Scrolled {int(pixels)} pixels")
+
+    async def _popup_closers(self, page) -> list:
+        found = []
+        scopes = [("", page.main_frame, False)]
+        for frame in self.real_frames(page):
+            try:
+                owner = await frame.frame_element()
+                if not await owner.is_visible():
+                    continue
+                floating = await owner.evaluate("(e) => { for (let a = e; a; a = a.parentElement) { const p = getComputedStyle(a).position;"
+                                                " if (p === 'fixed' || p === 'sticky') return true; } return false; }")
+                if floating:   # only a frame that floats over the page is a pop-up
+                    scopes.append((await owner.evaluate(f"(el) => {{ {SELECTOR_JS} return selectorOf(el); }}"), frame, True))
+            except Exception:
+                continue
+        for owner, frame, whole in scopes:
+            try:
+                items = await frame.evaluate(POPUP_CLOSERS, whole)
+            except Exception:
+                continue
+            for item in items:
+                try:
+                    guard.check_click(item["info"])
+                except Refused:
+                    item["safe"] = False
+                found.append({**item, "frame": owner})
+        return found
+
+    async def close_popup(self, company: str) -> PageResult:
+        """Close a pop-up: click a button named Close, X or No thanks, or press Escape. Nothing is typed, filled in or sent."""
+        _, page, key = await self._window(company)
+        before = page.url
+        usable = [c for c in await self._popup_closers(page) if c["safe"] and c["inView"]]
+        present = await page.evaluate(POPUP_PRESENT)
+        what = ""
+        if usable:
+            pick = usable[0]
+            scope = page.frame_locator(pick["frame"]) if pick["frame"] else page
+            await scope.locator(pick["selector"]).first.click(timeout=5_000)
+            what = f"Closed a pop-up with its '{pick['label']}' button"
+        elif present:
+            await page.keyboard.press("Escape")
+            await page.wait_for_timeout(600)
+            what = "Pressed Escape to close a pop-up"
+            again = [c for c in await self._popup_closers(page) if c["safe"] and c["inView"]]
+            if again:
+                scope = page.frame_locator(again[0]["frame"]) if again[0]["frame"] else page
+                await scope.locator(again[0]["selector"]).first.click(timeout=5_000)
+                what += f" and then its '{again[0]['label']}' button"
+        else:
+            self._log("close_popup", page.url, "no pop-up found")
+            return await self._capture(company, page, key, 200, None, 0, check_block=False,
+                                       note="[No pop-up was found, so nothing was pressed or clicked.]")
+        self._log("close_popup", page.url, what)
+        result = await self._after_action(company, page, key, before, what)
+        left = [c for c in await self._popup_closers(page) if c["safe"] and c["inView"]] if result.ok else []
+        if result.ok and (left or await page.evaluate(POPUP_PRESENT)):
+            result.note += " [A pop-up may still be covering the page; the text under it is not counted as seen.]"
+        return result
 
     async def reject_cookies(self, company: str) -> str:
         _, page, _ = await self._window(company)
