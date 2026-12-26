@@ -1,0 +1,73 @@
+# Limits and settings. A copy is saved into each project when it is created,
+# so editing this file never changes a project that already exists.
+# To raise a limit for one project, use:  .\research allow-more
+
+[limits]
+companies_max = 1                     # companies studied per project
+passes_per_company = 2
+customer_passes = 2
+problem_candidates_max = 15
+problems_shaped_max = 5
+search_rounds_per_pass = 3            # one web search = one round
+problem_pro_feedback_rounds = 1
+solution_pro_feedback_rounds = 2
+feedback_items_per_round = 10
+checker_fix_rounds = 1
+owner_send_back_rounds_per_report = 1
+approval_cards_per_company = 3
+same_action_repeat_max = 3
+pages_per_company_max = 25            # pages one company window may open (stops an endless site)
+interactions_per_company_max = 40      # clicks, typing, selects and scrolls one company window may make
+consecutive_failures_max = 2           # failed calls in a row (each is charged in full) before the run stops
+project_budget_usd = 50
+budget_warning_usd = 40
+report_reserve_usd = 5
+max_turns_per_call = 60               # model turns one call may take
+max_minutes_per_call = 20             # minutes one call may take
+
+[budget]
+# Set aside on top of each call's cap, because a call can overshoot by one response.
+call_headroom_usd = 0.75
+# A call with less money than this is not worth starting.
+min_call_usd = 0.05
+
+[budget.call_ceiling_usd]             # one call can never be given more than this (a hard cap on any single call)
+competitor_researcher = 3.00
+hands_on_tester = 3.00
+customer_researcher = 3.00
+problem_pro = 4.00
+solution_pro = 4.00
+checker = 4.00
+
+[budget.split]                        # the last 10% is report_reserve_usd
+competitor = 0.50                    # the Checker is off by default, so its share went to the others
+customer = 0.18
+problem_pro = 0.11
+solution_pro = 0.11
+checker = 0.00
+
+[models]
+competitor_researcher = "claude-sonnet-5-6"
+hands_on_tester = "claude-sonnet-5-6"
+customer_researcher = "claude-sonnet-5-6"
+problem_pro = "claude-sonnet-5-6"
+solution_pro = "claude-sonnet-5-6"
+checker = "claude-sonnet-5-6"      # not used while checker_enabled = false
+
+[settings]
+visible_browser = true                # real runs open a visible Chrome window (a new private profile, never yours)
+browser_check_minutes = 60            # no paid research starts unless the free browser check passed this recently
+auth = "api_key"                      # the API key comes from the Windows keychain. Real calls refuse to run without it
+agents = "practice"                   # practice = fake agents (free). real = the real researchers (paid)
+priced_models = ["claude-sonnet-5-6", "claude-opus-5-6"]
+approval_hours = 24
+default_new_project_budget_usd = 10   # a new project gets this cap unless you pass --budget (never more than project_budget_usd)
+respect_robots = true                # follow each site's robots.txt
+seconds_between_pages = 3             # wait between two pages on the same site
+page_chars_for_model = 12000          # the model sees this much of a page at a time (the full page is saved)
+split_by_company = true               # one small call per company, so one failure costs one company
+mail_address = ""                     # a separate inbox you own (for the persona). Empty = no persona sign-ups are possible
+hands_on_enabled = false              # hands-on testing stays OFF until you switch it on (no real sign-up without an approval card)
+checker_enabled = false              # off by default: the owner checks every stage by hand
+review_each_stage = true             # pause for the owner after every stage, not only at the 3 report stops
+report_words_max = 900

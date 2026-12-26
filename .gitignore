@@ -1,0 +1,43 @@
+# Python and tools
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tmp
+*.tmp~
+
+# Research output and checks: never committed
+projects/
+checks/
+evals/tmp/
+
+# Browser profiles, evidence databases, screenshots, trial logins
+browser_profile/
+**/browser_profile/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+screenshots/
+**/screenshots/
+*.jpg
+*.jpeg
+*.png
+logins/
+**/logins/
+
+# Secrets and local settings
+.env
+.env.*
+*.env
+*credentials*
+*.key
+*.pem
+.claude/settings.local.json
+
+# Your data lives in your workspace folder, outside this folder. These guard against it ever landing here.
+briefs/
+local.toml
+private_words.txt
