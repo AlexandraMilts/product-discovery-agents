@@ -20,7 +20,7 @@ Write a brief (see `examples\` for one) and start from it:
 
 The whole file is used as the brief, exactly as written. Or give just a question: `.\discovery new my-test "Is there room for a new tool in this market?"` with optional `--decision "..."`, `--scope "..."`, `--competes`, `--day-rate "800 EUR"`.
 
-`--budget 25` sets the money cap in USD. A new project gets the default from `config.toml` unless you set it. Add `--real` to use the real researchers; they spend real money. Without `--real` the run uses free practice agents (their "cost" is pretend).
+`--budget 25` sets the money cap in USD, and `--companies 2` sets how many companies this project studies (1 to 10). A new project gets the defaults from `config.toml` unless you set them; after that the project keeps its own saved copy, and changing `config.toml` does not change it. Add `--real` to use the real researchers; they spend real money. Without `--real` the run uses free practice agents (their "cost" is pretend).
 
 Names use small letters, numbers and dashes.
 

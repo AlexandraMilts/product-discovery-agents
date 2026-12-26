@@ -42,18 +42,22 @@ Every fact is labelled by where it really came from: `vendor_claim` (a company's
 
 ## What has and hasn't been tested
 
-**Tested with free automated tests (about 540 tests, no internet and no paid calls needed).** The runner, crash recovery, budget, evidence rules, every safety guard, the browser (real Chrome against a local fake website), the approval cards, the trial tooling, and the commit scan. A practice mode with fake agents runs the whole flow end to end for free.
+**Tested with free automated tests (579 tests, no internet and no paid calls needed; the slower crash-safety tests are separate).** The runner, crash recovery, budget, evidence rules, every safety guard, the browser (real Chrome against a local fake website: settled pictures, visible-only text, a picture and saved copy per action, pop-ups), the limits of the customer researcher, the approval cards, the trial tooling, and the commit scan. A practice mode with fake agents runs the whole flow end to end for free.
 
 **Tested on real products, in small runs:**
 - Competitor and customer research with the real AI researchers on a few real company sites: pages were read, facts saved with excerpts that matched the pages, and the rules held.
 - The visible browser on real public sites: opening pages, clicking tabs, scrolling, and clicking through a vendor's no-form interactive product tour.
 - The AI reading text that exists only in a screenshot, and choosing a button from the list of clickable items (one small paid call on a local test page).
+- Clicking through a real vendor's tour by hand-written script (no AI) with the new picture and text rules: the step 6 and step 8 screens were saved with the right text.
 
 **Not yet tested on real products:**
 - **Web search** inside a real discovery run. It is switched on, but no real run has used it yet.
 - **Problem framing, solution options and report writing on real evidence.** The two PROs have been run for real only on invented facts; no real project has reached those stages.
 - **A complete real run** from brief to final reports, and the review stops with real material.
 - **Hands-on trials** (sign-ups, confirmation emails). Built and tested only against the local fake site, and never used on any real service.
+- The **`close_popup` tool**. It is tested only on made-up pop-ups. On the one real pop-up met so far, its Close button was outside the window, so the tool could not click it (a keyboard press got past it in a hand-run check, not in the tool). The AI has never used the tool.
+- The **customer researcher's limits** (reviews, forums and app stores only, never the company's own site) and the memory of an unlisted forum's kind: tested on local pages only. A look-alike site whose address does not hold the company's name is not caught.
+- **Pictures and text on a busy real page:** a page that sits still for half a second and then changes can be taken as settled, and text under a pop-up that sits inside a frame is not marked as covered.
 - The **Checker**, which is off.
 
 **Known weak spots:** customer evidence from the open web was thin and old in the first real run, and review sites often refuse automated readers (the tool respects that and records the gap). Report quality has not been measured: the tests prove the rules hold, not that the findings are good.
@@ -81,16 +85,16 @@ For a real discovery run (this costs money):
 ```powershell
 .\discovery key set               # type your API key at the hidden prompt
 .\discovery check-browser         # free; opens Chrome on a public page. Must pass before paid work
-.\discovery new my-project --brief D:\my-discovery-data\briefs\my-brief.md --real --budget 10
+.\discovery new my-project --brief D:\my-discovery-data\briefs\my-brief.md --real --budget 10 --companies 2
 .\discovery run my-project
 ```
 
-More in [HOW_TO_USE.md](HOW_TO_USE.md). Limits and settings are in `config.toml`; a copy is saved into each project when it is created.
+`--budget` and `--companies` (1 to 10) are set per project. More in [HOW_TO_USE.md](HOW_TO_USE.md). Limits and settings are in `config.toml`, which only gives the starting values: a copy is saved into each project when it is created, and every real call, key check and browser check reads that copy.
 
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests --ignore=tests/test_kill.py -q   # about 4 minutes, free
+.\.venv\Scripts\python.exe -m pytest tests --ignore=tests/test_kill.py -q   # about 5 minutes, free
 .\.venv\Scripts\python.exe -m pytest tests\test_kill.py -q                    # crash-safety tests, much slower
 ```
 
@@ -101,4 +105,5 @@ Run `.\.venv\Scripts\python.exe scripts\install_git_hooks.py` once. It installs 
 ## Also not finished
 
 - Windows only so far (the keychain, the launcher and the paths). Other systems are untested.
+- The names of the saved keychain entries still start with `product-research` on purpose, so a key you already saved keeps working. They can be renamed later with a one-time move.
 - No license has been chosen yet.
